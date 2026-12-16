@@ -1,0 +1,75 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Многопользовательский чат (Vue + Nuxt UI стиль)</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; color: #f8fafc; padding: 16px; }
+    .card { width: 100%; max-width: 480px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); overflow: hidden; }
+    .header { padding: 16px 20px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .badge { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; display: none; }
+    .body { padding: 20px; }
+    input { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; outline: none; }
+    input:focus { border-color: #22c55e; }
+    button { width: 100%; padding: 10px 16px; margin-top: 12px; border-radius: 8px; border: none; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
+    button:hover { background: #16a34a; }
+    .messages { height: 300px; overflow-y: auto; border: 1px solid #334155; background: #0f172a; border-radius: 8px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .msg { font-size: 14px; line-height: 1.4; }
+    .user { font-weight: 700; color: #4ade80; }
+    .row { display: flex; gap: 8px; }
+    .row button { width: auto; margin-top: 0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <h1>Многопользовательский чат</h1>
+      <span id="userBadge" class="badge"></span>
+    </div>
+    <div class="body">
+      <div id="loginBox">
+        <input id="nameInput" placeholder="Введите ваше имя..." onkeydown="if(event.key==='Enter') joinChat()">
+        <button onclick="joinChat()">Войти в чат</button>
+      </div>
+      <div id="chatBox" class="hidden">
+        <div id="messages" class="messages"></div>
+        <div class="row">
+          <input id="msgInput" placeholder="Напишите сообщение..." onkeydown="if(event.key==='Enter') sendMsg()">
+          <button onclick="sendMsg()">Отправить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    let ws = null;
+    function joinChat() {
+      const name = document.getElementById('nameInput').value.trim();
+      if (!name) return;
+      ws = new WebSocket(`ws://127.0.0.1:8000/ws/${encodeURIComponent(name)}`);
+      ws.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        const box = document.getElementById('messages');
+        const div = document.createElement('div');
+        div.className = 'msg';
+        div.innerHTML = `<span class="user">${data.user}:</span> ${data.text}`;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+      };
+      document.getElementById('loginBox').classList.add('hidden');
+      document.getElementById('chatBox').classList.remove('hidden');
+      const badge = document.getElementById('userBadge');
+      badge.textContent = name;
+      badge.style.display = 'inline-block';
+    }
+    function sendMsg() {
+      const input = document.getElementById('msgInput');
+      if (!input.value.trim() || !ws) return;
+      ws.send(input.value);
+      input.value = '';
+    }
+  </script>
+</body>
+</html>
