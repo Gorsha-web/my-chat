@@ -1,0 +1,11 @@
+﻿services:
+  chat:
+    build: .
+    ports:
+      - "8000:8000"
+  web:
+    image: nginx:alpine
+    volumes:
+      - ./frontend/index.html:/usr/share/nginx/html/index.html:ro
+    ports:
+      - "3000:80"
