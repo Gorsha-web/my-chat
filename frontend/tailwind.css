@@ -150,3 +150,13 @@ body.theme-light .react-btn { background: #ffffff; border-color: #cbd5e1; color:
 
 .reply-quote { background: rgba(2, 6, 23, 0.35); border-left: 3px solid #818cf8; padding: 4px 8px; border-radius: 4px; margin-bottom: 6px; font-size: 0.75rem; }
 body.theme-light .reply-quote { background: rgba(15, 23, 42, 0.08); border-left-color: #4f46e5; }
+
+.text-amber-400 { color: #fbbf24; }
+.hover\:text-amber-300:hover { color: #fcd34d; }
+.bg-amber-500\/10 { background-color: rgba(245, 158, 11, 0.12); }
+.text-indigo-200 { color: #c7d2fe; }
+#pinned-bar { background-color: rgba(49, 46, 129, 0.45); border-bottom: 1px solid rgba(99, 102, 241, 0.35); }
+body.theme-light #pinned-bar { background-color: #eef2ff; border-bottom-color: #c7d2fe; }
+body.theme-light #pinned-bar .text-indigo-200 { color: #312e81; }
+body.theme-light .bg-slate-800 .msg-content b, body.theme-light .bg-slate-800 .msg-content strong { color: #0f172a; }
+body.theme-light .bg-slate-800 .msg-content code { background: #cbd5e1; color: #0369a1; }

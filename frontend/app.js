@@ -1,3 +1,5 @@
+let unreadCount = 0;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && unreadCount > 0) { unreadCount = 0; document.title = 'MyChat — Корпоративный мессенджер'; } });
 ﻿let token = localStorage.getItem('chat_token') || '', currentUser = null, currentRoomId = null, currentRoomName = '', ws = null, pendingImageUrl = null, pendingReply = null, roomMessagesCache = [];
 let soundEnabled = true, typingUsers = {}, typingTimers = {}, lastTypingSent = 0, reactionsState = {};
 
@@ -133,7 +135,7 @@ function connectWs(id) {
       return;
     }
     delete typingUsers[data.user]; renderTyping();
-    if (data.user !== currentUser.username) playPing();
+    if (data.user !== currentUser.username) { playPing(); if (document.hidden) { unreadCount++; document.title = '(' + unreadCount + ') MyChat'; } }
     const b = document.getElementById('messages-box');
     const nearBottom = (b.scrollHeight - b.scrollTop - b.clientHeight) < 140;
     appendMessage(data);
