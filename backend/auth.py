@@ -8,11 +8,11 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from . import models
 
-SECRET_KEY = os.getenv("SECRET_KEY", "super-secret-chat-key-2026")
+SECRET_KEY = os.getenv("SECRET_KEY", "my-chat-production-grade-secret-key-2026-at-least-64-chars-long-ok")
 ALGORITHM = "HS256"
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="my-chat-production-grade-secret-key-2026-at-least-64-chars-long-ok")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
@@ -43,4 +43,5 @@ def get_current_admin(current_user: models.User = Depends(get_current_user)) -> 
     if current_user.role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Требуются права администратора")
     return current_user
+
 
