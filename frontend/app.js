@@ -189,3 +189,4 @@ async function changeUserPass(id, name) { const p = prompt('Новый паро�
 async function deleteUser(id, name) { if (confirm('Удалить ' + name + '?')) { await api('/api/users/' + id, { method: 'DELETE' }); await loadUsers(); } }
 if (token) initApp();
 
+
