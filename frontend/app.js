@@ -3,7 +3,10 @@ let soundEnabled = true, typingUsers = {}, typingTimers = {}, lastTypingSent = 0
 
 function parseJwt(t) { try { return JSON.parse(atob(t.split('.')[1])); } catch (e) { return null; } }
 function getAvatarColor(name) {
-  const colors = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#dc2626', '#7c3aed', '#db2777'];
+  const n = (name || '').toLowerCase();
+  if (n === 'admin') return '#dc2626';
+  if (n.includes('mod')) return '#7c3aed';
+  const colors = ['#0284c7', '#0891b2', '#059669', '#2563eb', '#0d9488'];
   let h = 0; for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
   return colors[Math.abs(h) % colors.length];
 }

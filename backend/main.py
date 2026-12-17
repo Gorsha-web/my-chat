@@ -183,6 +183,21 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str):
                 finally:
                     db.close()
                 continue
+            if ev_type == "hide":
+                db = SessionLocal()
+                try:
+                    caller = db.query(models.User).filter(models.User.username == username).first()
+                    if caller and caller.role in ("admin", "moderator"):
+                        msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id")).first()
+                        if msg:
+                            msg.content = "🚫 <i>Сообщение скрыто администрацией за нарушение правил</i>"
+                            msg.image_url = None
+                            msg.is_dimmed = True
+                            db.commit()
+                            await manager.broadcast(room_id, json.dumps({"type": "hide", "msg_id": msg.id, "text": msg.content}))
+                finally:
+                    db.close()
+                continue
             if ev_type == "dim":
                 db = SessionLocal()
                 try:
