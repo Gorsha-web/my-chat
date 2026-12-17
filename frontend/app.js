@@ -103,7 +103,7 @@ function connectWs(id) {
       const el = document.getElementById('msg-text-' + data.msg_id);
       const badge = document.getElementById('msg-edited-' + data.msg_id);
       if (el) el.innerHTML = data.text;
-      if (badge) badge.classList.remove('hidden');
+      if (badge) { badge.classList.remove('hidden'); if (data.old_text) badge.title = 'Было: ' + data.old_text; }
       return;
     }
     if (data.type === 'dim') {
@@ -158,7 +158,7 @@ function appendMessage(m) {
   const actions = (me && m.id) ? '<span class="msg-actions inline-flex items-center gap-1 ml-1">' +
     '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">✏️</button>' +
     '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button></span>' : '';
-  const badges = '<span id="msg-edited-' + m.id + '" class="' + (m.is_edited ? '' : 'hidden ') + 'text-xs text-slate-400">(изменено)</span>' +
+  const badges = '<span id="msg-edited-' + m.id + '" class="' + (m.is_edited ? '' : 'hidden ') + 'text-xs text-slate-400 cursor-help">(изменено)</span>' +
     '<span id="msg-dimmed-' + m.id + '" class="' + (m.is_dimmed ? '' : 'hidden ') + 'text-xs text-slate-400">(отозвано)</span>';
   const reacts = m.id ? '<div id="reacts-' + m.id + '" class="flex items-center gap-1 mt-1">' +
     ['👍', '❤️', '🔥', '😂'].map(em => '<button type="button" data-em="' + em + '" onclick="sendReaction(' + m.id + ', \'' + em + '\')" class="react-btn">' + em + '</button>').join('') + '</div>' : '';
@@ -220,5 +220,6 @@ document.getElementById('create-user-form').onsubmit = async (e) => {
 async function changeUserPass(id, name) { const p = prompt('Новый пароль для ' + name + ':'); if (p) { await api('/api/users/' + id + '/password', { method: 'PUT', body: JSON.stringify({ password: p }) }); alert('Пароль обновлен'); } }
 async function deleteUser(id, name) { if (confirm('Удалить ' + name + '?')) { await api('/api/users/' + id, { method: 'DELETE' }); await loadUsers(); } }
 if (token) initApp();
+
 
 
