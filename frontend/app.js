@@ -75,7 +75,7 @@ async function loadRooms() {
 async function createRoomPrompt() { const n = prompt('Название комнаты:'); if (n && n.trim()) { await api('/api/rooms', { method: 'POST', body: JSON.stringify({ name: n.trim() }) }); await loadRooms(); } }
 async function deleteRoom(id) { if (confirm('Удалить комнату?')) { await api('/api/rooms/' + id, { method: 'DELETE' }); if (currentRoomId === id) currentRoomId = null; await loadRooms(); } }
 async function selectRoom(id, name) {
-  switchTab('chat'); currentRoomId = id; currentRoomName = name; typingUsers = {}; renderTyping(); clearReply();
+  switchTab('chat'); currentRoomId = id; currentRoomName = name; typingUsers = {}; reactionsState = {}; renderTyping(); clearReply();
   document.getElementById('active-room-name').textContent = name;
   document.getElementById('search-input').value = '';
   await loadRooms();
@@ -132,8 +132,10 @@ function connectWs(id) {
     }
     delete typingUsers[data.user]; renderTyping();
     if (data.user !== currentUser.username) playPing();
+    const b = document.getElementById('messages-box');
+    const nearBottom = (b.scrollHeight - b.scrollTop - b.clientHeight) < 140;
     appendMessage(data);
-    const b = document.getElementById('messages-box'); b.scrollTop = b.scrollHeight;
+    if (nearBottom || data.user === currentUser.username) b.scrollTop = b.scrollHeight;
   };
 }
 function sendReaction(msgId, emoji) {

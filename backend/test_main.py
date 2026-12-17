@@ -88,3 +88,12 @@ def test_cannot_bypass_moderation_stub():
     uid = [u["id"] for u in client.get("/api/users", headers=headers).json() if u["username"] == "bad_user"][0]
     client.delete(f"/api/users/{uid}", headers=headers)
     client.delete(f"/api/rooms/{rid}", headers=headers)
+
+
+def test_upload_validation():
+    tok = get_tok("admin", "admin")
+    headers = {"Authorization": f"Bearer {tok}"}
+    bad_ext = client.post("/api/upload", files={"file": ("hack.html", b"<script>alert(1)</script>", "text/html")}, headers=headers)
+    assert bad_ext.status_code == 400
+    too_big = client.post("/api/upload", files={"file": ("big.png", b"0" * (5 * 1024 * 1024 + 10), "image/png")}, headers=headers)
+    assert too_big.status_code == 400

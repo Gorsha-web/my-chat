@@ -132,13 +132,21 @@ def get_messages(room_id: int, db: Session = Depends(get_db), _: models.User = D
             rmap.setdefault(r.message_id, {}).setdefault(r.emoji, []).append(r.username)
     return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_moderated": bool(m.is_moderated), "is_edited": bool(m.is_edited), "old_text": m.old_content, "reply_to_user": m.reply_to_user, "reply_to_text": m.reply_to_text, "reactions": rmap.get(m.id, {})} for m in msgs]
 
+ALLOWED_IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
 @app.post("/api/upload")
 async def upload_image(file: UploadFile = File(...), _: models.User = Depends(auth.get_current_user)):
-    ext = os.path.splitext(file.filename or "image.png")[1] or ".png"
+    ext = os.path.splitext(file.filename or "image.png")[1].lower() or ".png"
+    if ext not in ALLOWED_IMG_EXT or not (file.content_type or "").startswith("image/"):
+        raise HTTPException(status_code=400, detail="Разрешены только изображения (PNG, JPG, GIF, WEBP)")
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="Размер изображения не должен превышать 5 МБ")
     filename = f"{uuid.uuid4().hex}{ext}"
     filepath = os.path.join("backend/uploads", filename)
     with open(filepath, "wb") as f:
-        f.write(await file.read())
+        f.write(data)
     return {"url": f"/uploads/{filename}"}
 
 class RoomConnectionManager:
