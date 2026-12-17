@@ -174,6 +174,7 @@ function filterMessages() {
   document.querySelectorAll('.msg-row').forEach(el => { el.classList.toggle('hidden', q && !el.textContent.toLowerCase().includes(q)); });
 }
 function insertEmoji(e) { const ed = document.getElementById('editor'); ed.focus(); document.execCommand('insertText', false, e); }
+function toggleLargeText() { const s = window.getSelection().toString() || prompt('Крупный заголовок:'); if (s) document.execCommand('insertHTML', false, '<span class="text-lg font-bold">' + s.replace(/</g, '&lt;') + '</span>&nbsp;'); }
 function formatDoc(c) { document.execCommand(c, false, null); document.getElementById('editor').focus(); }
 function insertCode() { const c = window.getSelection().toString() || prompt('Код:'); if (c) document.execCommand('insertHTML', false, '<code>' + c.replace(/</g, '&lt;') + '</code>&nbsp;'); }
 function insertLink() { const u = prompt('Ссылка:'); if (u) document.execCommand('insertHTML', false, '<a href="' + u + '" target="_blank">' + (window.getSelection().toString() || u) + '</a>&nbsp;'); }

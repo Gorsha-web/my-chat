@@ -144,3 +144,6 @@ body.theme-light .text-slate-400 { color: #64748b; }
 body.theme-light .bg-indigo-600, body.theme-light .bg-indigo-600 .text-white { background-color: #4f46e5; color: #ffffff; }
 body.theme-light .msg-dimmed .msg-content { background-color: #e2e8f0 !important; color: #94a3b8 !important; border-color: #cbd5e1 !important; }
 body.theme-light .react-btn { background: #ffffff; border-color: #cbd5e1; color: #334155; }
+
+.italic { font-style: italic; }
+.line-through { text-decoration: line-through; }

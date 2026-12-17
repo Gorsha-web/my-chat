@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MyChat — Корпоративный мессенджер</title>
-  <link rel="stylesheet" href="tailwind.css?v=5" />
+  <link rel="stylesheet" href="tailwind.css?v=6" />
 </head>
 <body class="bg-slate-900 text-slate-100 h-screen flex flex-col">
   <div id="login-screen" class="flex-1 flex items-center justify-center p-4 bg-slate-950">
@@ -74,7 +74,7 @@
         <div id="typing-bar" class="h-5 mb-1 px-2 flex items-center gap-1.5 text-xs text-indigo-400"></div>
         <div class="bg-slate-900 border border-slate-700 rounded-xl p-2">
           <div class="flex items-center gap-1 pb-2 mb-2 border-b border-slate-800">
-            <button type="button" onclick="formatDoc('bold')" title="Жирный" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer font-bold">B</button>
+            <button type="button" onclick="formatDoc('bold')" title="Жирный" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer font-bold">B</button><button type="button" onclick="formatDoc('italic')" title="Курсив" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer italic">I</button><button type="button" onclick="formatDoc('strikeThrough')" title="Зачёркнутый" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer line-through">S</button><button type="button" onclick="toggleLargeText()" title="Крупный шрифт" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer text-xs font-semibold">A+</button>
             <button type="button" onclick="insertCode()" title="Код" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer">&lt;/&gt;</button>
             <button type="button" onclick="insertLink()" title="Ссылка" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer">🔗</button>
             <button type="button" onclick="document.getElementById('file-picker').click()" title="Прикрепить картинку" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer">📎</button>
@@ -108,7 +108,7 @@
       </div>
     </main>
   </div>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
 
