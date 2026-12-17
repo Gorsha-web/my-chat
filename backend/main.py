@@ -1,4 +1,5 @@
-﻿import os, uuid, json
+﻿import os, uuid, json, html
+from html.parser import HTMLParser
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -124,7 +125,12 @@ def delete_room(room_id: int, db: Session = Depends(get_db), _: models.User = De
 @app.get("/api/rooms/{room_id}/messages")
 def get_messages(room_id: int, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_user)):
     msgs = db.query(models.Message).filter(models.Message.room_id == room_id).order_by(models.Message.id.asc()).all()
-    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_moderated": bool(m.is_moderated), "is_edited": bool(m.is_edited), "old_text": m.old_content, "reply_to_user": m.reply_to_user, "reply_to_text": m.reply_to_text} for m in msgs]
+    mids = [m.id for m in msgs]
+    rmap = {}
+    if mids:
+        for r in db.query(models.Reaction).filter(models.Reaction.message_id.in_(mids)).all():
+            rmap.setdefault(r.message_id, {}).setdefault(r.emoji, []).append(r.username)
+    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_moderated": bool(m.is_moderated), "is_edited": bool(m.is_edited), "old_text": m.old_content, "reply_to_user": m.reply_to_user, "reply_to_text": m.reply_to_text, "reactions": rmap.get(m.id, {})} for m in msgs]
 
 @app.post("/api/upload")
 async def upload_image(file: UploadFile = File(...), _: models.User = Depends(auth.get_current_user)):
@@ -160,77 +166,116 @@ class RoomConnectionManager:
             except Exception:
                 pass
 
+
+ALLOWED_TAGS = {"b", "strong", "i", "em", "s", "strike", "u", "code", "pre", "a", "span", "br", "div", "p"}
+class SafeHTMLParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.out = []
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        if t not in ALLOWED_TAGS: return
+        sa = []
+        for k, v in attrs:
+            kl = k.lower()
+            if t == "a" and kl == "href" and v and (v.startswith("http://") or v.startswith("https://")):
+                sa.append(f'href="{html.escape(v, quote=True)}" target="_blank" rel="noopener noreferrer"')
+            elif kl == "class" and v:
+                c = "".join(ch for ch in v if ch.isalnum() or ch in " -_")
+                if c: sa.append(f'class="{c}"')
+        self.out.append(f"<{t}{' ' + ' '.join(sa) if sa else ''}>")
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t in ALLOWED_TAGS and t != "br": self.out.append(f"</{t}>")
+    def handle_data(self, data):
+        self.out.append(html.escape(data))
+
+def sanitize_html(raw: str) -> str:
+    if not raw: return ""
+    parser = SafeHTMLParser()
+    parser.feed(raw)
+    return "".join(parser.out)
+
 manager = RoomConnectionManager()
 
 @app.websocket("/ws/{room_id}/{username}")
-async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str):
-    await manager.connect(room_id, websocket, username)
+async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str, token: str | None = None):
+    db = SessionLocal()
+    try:
+        au = auth.verify_ws_token(token, db)
+    finally:
+        db.close()
+    if not au or au.username != username:
+        await websocket.close(code=1008)
+        return
+    await manager.connect(room_id, websocket, au.username)
     try:
         while True:
-            raw = await websocket.receive_text()
-            payload = json.loads(raw)
-            ev_type = payload.get("type", "message")
-            if ev_type == "typing":
-                await manager.broadcast(room_id, json.dumps({"type": "typing", "user": username}))
+            payload = json.loads(await websocket.receive_text())
+            ev = payload.get("type", "message")
+            if ev == "typing":
+                await manager.broadcast(room_id, json.dumps({"type": "typing", "user": au.username}))
                 continue
-            if ev_type == "edit":
+            if ev == "edit":
                 db = SessionLocal()
                 try:
-                    msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id"), models.Message.username == username).first()
+                    msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id"), models.Message.username == au.username).first()
                     if msg and getattr(msg, "is_moderated", False):
                         await websocket.send_text(json.dumps({"type": "error", "detail": "Сообщение скрыто модератором"}))
                     elif msg:
-                        if not msg.old_content: msg.old_content = msg.content
-                        msg.content = payload.get("text", msg.content)
-                        msg.is_edited = True
-                        db.commit()
-                        await manager.broadcast(room_id, json.dumps({"type": "edit", "msg_id": msg.id, "text": msg.content, "old_text": msg.old_content}))
-                finally:
-                    db.close()
+                        ct = sanitize_html(payload.get("text", msg.content))
+                        if ct.strip():
+                            if not msg.old_content: msg.old_content = msg.content
+                            msg.content, msg.is_edited = ct, True
+                            db.commit()
+                            await manager.broadcast(room_id, json.dumps({"type": "edit", "msg_id": msg.id, "text": msg.content, "old_text": msg.old_content}))
+                finally: db.close()
                 continue
-            if ev_type == "hide":
+            if ev == "hide":
                 db = SessionLocal()
                 try:
-                    caller = db.query(models.User).filter(models.User.username == username).first()
+                    caller = db.query(models.User).filter(models.User.username == au.username).first()
                     if caller and caller.role in ("admin", "moderator"):
                         msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id")).first()
                         if msg:
-                            msg.content = "🚫 <i>Сообщение скрыто администрацией за нарушение правил</i>"
-                            msg.image_url = None
-                            msg.old_content = None
-                            msg.is_edited = False
-                            msg.is_dimmed = True
-                            msg.is_moderated = True
+                            msg.content, msg.image_url, msg.old_content = "🚫 <i>Сообщение скрыто администрацией за нарушение правил</i>", None, None
+                            msg.is_edited, msg.is_dimmed, msg.is_moderated = False, True, True
                             db.commit()
                             await manager.broadcast(room_id, json.dumps({"type": "hide", "msg_id": msg.id, "text": msg.content, "is_moderated": True}))
-                finally:
-                    db.close()
+                finally: db.close()
                 continue
-            if ev_type == "dim":
+            if ev == "dim":
                 db = SessionLocal()
                 try:
-                    msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id"), models.Message.username == username).first()
+                    msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id"), models.Message.username == au.username).first()
                     if msg and getattr(msg, "is_moderated", False):
                         await websocket.send_text(json.dumps({"type": "error", "detail": "Сообщение скрыто модератором"}))
                     elif msg:
                         msg.is_dimmed = not bool(msg.is_dimmed)
                         db.commit()
                         await manager.broadcast(room_id, json.dumps({"type": "dim", "msg_id": msg.id, "is_dimmed": msg.is_dimmed}))
-                finally:
-                    db.close()
+                finally: db.close()
                 continue
-            if ev_type == "react":
-                await manager.broadcast(room_id, json.dumps({"type": "reaction", "msg_id": payload.get("msg_id"), "emoji": payload.get("emoji"), "user": username}))
+            if ev == "react":
+                mid, em = payload.get("msg_id"), payload.get("emoji")
+                if mid and em in ("👍", "❤️", "🔥", "😂"):
+                    db = SessionLocal()
+                    try:
+                        ex = db.query(models.Reaction).filter(models.Reaction.message_id == mid, models.Reaction.username == au.username, models.Reaction.emoji == em).first()
+                        if ex: db.delete(ex)
+                        else: db.add(models.Reaction(message_id=mid, username=au.username, emoji=em))
+                        db.commit()
+                    finally: db.close()
+                    await manager.broadcast(room_id, json.dumps({"type": "reaction", "msg_id": mid, "emoji": em, "user": au.username}))
                 continue
+            cm, iu = sanitize_html(payload.get("text", "")), payload.get("image_url")
+            if not cm.strip() and not iu: continue
             db = SessionLocal()
             try:
-                msg = models.Message(room_id=room_id, username=username, content=payload.get("text", ""), image_url=payload.get("image_url"), reply_to_user=payload.get("reply_to_user"), reply_to_text=payload.get("reply_to_text"))
-                db.add(msg)
-                db.commit()
-                db.refresh(msg)
-                out = json.dumps({"type": "message", "id": msg.id, "user": msg.username, "text": msg.content, "image_url": msg.image_url, "time": msg.created_at.strftime("%H:%M"), "reply_to_user": msg.reply_to_user, "reply_to_text": msg.reply_to_text})
-            finally:
-                db.close()
+                msg = models.Message(room_id=room_id, username=au.username, content=cm, image_url=iu, reply_to_user=payload.get("reply_to_user"), reply_to_text=payload.get("reply_to_text"))
+                db.add(msg); db.commit(); db.refresh(msg)
+                out = json.dumps({"type": "message", "id": msg.id, "user": msg.username, "text": msg.content, "image_url": msg.image_url, "time": msg.created_at.strftime("%H:%M"), "reply_to_user": msg.reply_to_user, "reply_to_text": msg.reply_to_text, "reactions": {}})
+            finally: db.close()
             await manager.broadcast(room_id, out)
     except WebSocketDisconnect:
         await manager.disconnect(room_id, websocket)

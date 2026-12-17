@@ -91,7 +91,7 @@ function renderTyping() {
 function connectWs(id) {
   if (ws) ws.close();
   const st = document.getElementById('ws-status'), ob = document.getElementById('online-badge');
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws/' + id + '/' + encodeURIComponent(currentUser.username));
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws/' + id + '/' + encodeURIComponent(currentUser.username) + '?token=' + encodeURIComponent(token));
   ws.onopen = () => { st.textContent = 'В сети'; st.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400'; };
   ws.onclose = () => { st.textContent = 'Отключен'; st.className = 'text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400'; };
   ws.onmessage = (e) => {
@@ -215,6 +215,11 @@ function appendMessage(m) {
   item.innerHTML = av + '<div class="flex flex-col ' + (me ? 'items-end' : 'items-start') + '"><div class="flex items-center gap-2 mb-1 px-1"><span class="text-xs font-semibold ' + (me ? 'text-indigo-400' : 'text-slate-300') + '">' + m.user + '</span><span class="text-xs text-slate-400">' + (m.time || '') + '</span>' + badges + actions + '</div>' +
     '<div class="msg-content px-3 py-2 rounded-xl text-sm max-w-2xl ' + (me ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-100 border border-slate-700') + '">' + (m.reply_to_user ? '<div class="reply-quote"><div class="font-semibold text-indigo-300">' + m.reply_to_user + '</div><div class="truncate opacity-80">' + (m.reply_to_text || '') + '</div></div>' : '') + '<div id="msg-text-' + m.id + '">' + (m.text || '') + '</div>' + img + '</div>' + reacts + '</div>';
   box.appendChild(item);
+  if (m.id && m.reactions) {
+    Object.entries(m.reactions).forEach(([em, users]) => {
+      (users || []).forEach(u => applyReaction(m.id, em, u));
+    });
+  }
 }
 function filterMessages() {
   const q = document.getElementById('search-input').value.trim().toLowerCase();

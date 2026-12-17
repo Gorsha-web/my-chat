@@ -50,3 +50,16 @@ def get_current_staff(current_user: models.User = Depends(get_current_user)) -> 
     if current_user.role not in ("admin", "moderator"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Требуются права администратора или модератора")
     return current_user
+
+
+def verify_ws_token(token: str | None, db: Session):
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username = payload.get("sub")
+        if not username:
+            return None
+    except jwt.PyJWTError:
+        return None
+    return db.query(models.User).filter(models.User.username == username).first()

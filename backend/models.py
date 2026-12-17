@@ -31,3 +31,11 @@ class Message(Base):
     reply_to_text = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     room = relationship("Room", back_populates="messages")
+
+
+class Reaction(Base):
+    __tablename__ = "reactions"
+    id = Column(Integer, primary_key=True, index=True)
+    message_id = Column(Integer, ForeignKey("messages.id", ondelete="CASCADE"), nullable=False)
+    username = Column(String, nullable=False)
+    emoji = Column(String, nullable=False)
