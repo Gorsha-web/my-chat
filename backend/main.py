@@ -133,38 +133,54 @@ async def upload_image(file: UploadFile = File(...), _: models.User = Depends(au
 
 class RoomConnectionManager:
     def __init__(self):
-        self.rooms: dict[int, list[WebSocket]] = {}
+        self.rooms: dict[int, list[tuple[WebSocket, str]]] = {}
 
-    async def connect(self, room_id: int, websocket: WebSocket):
+    async def connect(self, room_id: int, websocket: WebSocket, username: str):
         await websocket.accept()
-        self.rooms.setdefault(room_id, []).append(websocket)
+        self.rooms.setdefault(room_id, []).append((websocket, username))
+        await self.broadcast_online(room_id)
 
-    def disconnect(self, room_id: int, websocket: WebSocket):
-        if room_id in self.rooms and websocket in self.rooms[room_id]:
-            self.rooms[room_id].remove(websocket)
+    async def disconnect(self, room_id: int, websocket: WebSocket):
+        if room_id in self.rooms:
+            self.rooms[room_id] = [(ws, u) for ws, u in self.rooms[room_id] if ws != websocket]
+            await self.broadcast_online(room_id)
+
+    async def broadcast_online(self, room_id: int):
+        users = sorted(list({u for _, u in self.rooms.get(room_id, [])}))
+        await self.broadcast(room_id, json.dumps({"type": "online", "users": users}))
 
     async def broadcast(self, room_id: int, message: str):
-        for ws in self.rooms.get(room_id, []):
-            await ws.send_text(message)
+        for ws, _ in list(self.rooms.get(room_id, [])):
+            try:
+                await ws.send_text(message)
+            except Exception:
+                pass
 
 manager = RoomConnectionManager()
 
 @app.websocket("/ws/{room_id}/{username}")
 async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str):
-    await manager.connect(room_id, websocket)
+    await manager.connect(room_id, websocket, username)
     try:
         while True:
             raw = await websocket.receive_text()
             payload = json.loads(raw)
+            ev_type = payload.get("type", "message")
+            if ev_type == "typing":
+                await manager.broadcast(room_id, json.dumps({"type": "typing", "user": username}))
+                continue
+            if ev_type == "react":
+                await manager.broadcast(room_id, json.dumps({"type": "reaction", "msg_id": payload.get("msg_id"), "emoji": payload.get("emoji"), "user": username}))
+                continue
             db = SessionLocal()
             try:
                 msg = models.Message(room_id=room_id, username=username, content=payload.get("text", ""), image_url=payload.get("image_url"))
                 db.add(msg)
                 db.commit()
                 db.refresh(msg)
-                out = json.dumps({"id": msg.id, "user": msg.username, "text": msg.content, "image_url": msg.image_url, "time": msg.created_at.strftime("%H:%M")})
+                out = json.dumps({"type": "message", "id": msg.id, "user": msg.username, "text": msg.content, "image_url": msg.image_url, "time": msg.created_at.strftime("%H:%M")})
             finally:
                 db.close()
             await manager.broadcast(room_id, out)
     except WebSocketDisconnect:
-        manager.disconnect(room_id, websocket)
+        await manager.disconnect(room_id, websocket)
