@@ -26,3 +26,22 @@ def test_dim_and_edit_message():
         dimmed = ws.receive_json()
         assert dimmed["type"] == "dim" and dimmed["is_dimmed"] is True
     client.delete(f"/api/rooms/{rid}", headers=headers)
+
+
+def test_cannot_edit_or_dim_foreign_message():
+    res = client.post("/api/login", json={"username": "admin", "password": "admin"})
+    headers = {"Authorization": f"Bearer {res.json()['access_token']}"}
+    room = client.post("/api/rooms", json={"name": "SecRoom"}, headers=headers).json()
+    rid = room["id"]
+    with client.websocket_connect(f"/ws/{rid}/admin") as ws_admin:
+        ws_admin.receive_json()
+        ws_admin.send_json({"type": "message", "text": "Секрет админа"})
+        mid = ws_admin.receive_json()["id"]
+    with client.websocket_connect(f"/ws/{rid}/intruder") as ws_bad:
+        ws_bad.receive_json()
+        ws_bad.send_json({"type": "edit", "msg_id": mid, "text": "Взломано"})
+        ws_bad.send_json({"type": "dim", "msg_id": mid})
+    msgs = client.get(f"/api/rooms/{rid}/messages", headers=headers).json()
+    assert msgs[0]["text"] == "Секрет админа"
+    assert msgs[0]["is_dimmed"] is False
+    client.delete(f"/api/rooms/{rid}", headers=headers)
