@@ -112,6 +112,7 @@ function connectWs(id) {
       if (badge) { badge.classList.remove('hidden'); if (data.old_text) badge.title = 'Было: ' + data.old_text; }
       return;
     }
+    if (data.type === 'hide') { const row = document.getElementById('msg-row-' + data.msg_id), el = document.getElementById('msg-text-' + data.msg_id); if (row) { row.classList.add('msg-dimmed'); row.querySelectorAll('img').forEach(im => im.remove()); } if (el) el.innerHTML = data.text; return; }
     if (data.type === 'dim') {
       const row = document.getElementById('msg-row-' + data.msg_id);
       const badge = document.getElementById('msg-dimmed-' + data.msg_id);
@@ -150,6 +151,7 @@ function editMsg(id) {
     ws.send(JSON.stringify({ type: 'edit', msg_id: id, text: next.trim() }));
   }
 }
+function hideMsg(id) { if (confirm('Скрыть содержание этого сообщения заглушкой?') && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'hide', msg_id: id })); }
 function dimMsg(id) {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'dim', msg_id: id }));
