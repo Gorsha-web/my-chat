@@ -4,6 +4,7 @@ from backend.database import Base, engine, SessionLocal
 from backend.main import app
 from backend import models, auth
 
+Base.metadata.drop_all(bind=engine)
 Base.metadata.create_all(bind=engine)
 db = SessionLocal()
 if not db.query(models.User).filter(models.User.username == "admin").first():
