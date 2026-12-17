@@ -19,6 +19,9 @@ function playPing() {
     osc.start(); osc.stop(ctx.currentTime + 0.18);
   } catch (e) {}
 }
+function applyTheme(t) { document.body.classList.toggle('theme-light', t === 'light'); const b = document.getElementById('theme-btn'); if (b) b.textContent = t === 'light' ? '🌙' : '☀️'; }
+function toggleTheme() { const next = document.body.classList.contains('theme-light') ? 'dark' : 'light'; localStorage.setItem('chat_theme', next); applyTheme(next); }
+applyTheme(localStorage.getItem('chat_theme') || 'dark');
 function toggleSound() { soundEnabled = !soundEnabled; document.getElementById('sound-btn').textContent = soundEnabled ? '🔔' : '🔕'; }
 function openLightbox(src) {
   const lb = document.createElement('div'); lb.id = 'lightbox';
@@ -220,6 +223,7 @@ document.getElementById('create-user-form').onsubmit = async (e) => {
 async function changeUserPass(id, name) { const p = prompt('Новый пароль для ' + name + ':'); if (p) { await api('/api/users/' + id + '/password', { method: 'PUT', body: JSON.stringify({ password: p }) }); alert('Пароль обновлен'); } }
 async function deleteUser(id, name) { if (confirm('Удалить ' + name + '?')) { await api('/api/users/' + id, { method: 'DELETE' }); await loadUsers(); } }
 if (token) initApp();
+
 
 
 

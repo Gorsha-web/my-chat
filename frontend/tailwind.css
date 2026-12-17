@@ -130,3 +130,17 @@ input:focus, select:focus { outline: none; border-color: #6366f1; }
 .msg-dimmed .msg-content img { opacity: 0.35; filter: grayscale(80%); }
 .msg-actions { opacity: 0; transition: opacity 0.15s ease; }
 .msg-row:hover .msg-actions { opacity: 1; }
+body.theme-light { background-color: #f1f5f9; color: #0f172a; }
+body.theme-light .bg-slate-950 { background-color: #ffffff; }
+body.theme-light .bg-slate-900 { background-color: #f8fafc; }
+body.theme-light .bg-slate-800 { background-color: #e2e8f0; color: #0f172a; }
+body.theme-light .hover\:bg-slate-800:hover { background-color: #e2e8f0; }
+body.theme-light .hover\:bg-slate-700:hover { background-color: #cbd5e1; }
+body.theme-light .border-slate-800, body.theme-light .border-slate-700, body.theme-light .border-b, body.theme-light .border-t, body.theme-light .border-r { border-color: #cbd5e1; }
+body.theme-light .text-white { color: #0f172a; }
+body.theme-light .text-slate-100, body.theme-light .text-slate-200 { color: #1e293b; }
+body.theme-light .text-slate-300 { color: #334155; }
+body.theme-light .text-slate-400 { color: #64748b; }
+body.theme-light .bg-indigo-600, body.theme-light .bg-indigo-600 .text-white { background-color: #4f46e5; color: #ffffff; }
+body.theme-light .msg-dimmed .msg-content { background-color: #e2e8f0 !important; color: #94a3b8 !important; border-color: #cbd5e1 !important; }
+body.theme-light .react-btn { background: #ffffff; border-color: #cbd5e1; color: #334155; }

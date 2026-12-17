@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MyChat — Корпоративный мессенджер</title>
-  <link rel="stylesheet" href="tailwind.css?v=4" />
+  <link rel="stylesheet" href="tailwind.css?v=5" />
 </head>
 <body class="bg-slate-900 text-slate-100 h-screen flex flex-col">
   <div id="login-screen" class="flex-1 flex items-center justify-center p-4 bg-slate-950">
@@ -65,7 +65,7 @@
         </div>
         <div class="flex items-center gap-2">
           <input id="search-input" oninput="filterMessages()" type="text" placeholder="Поиск в чате..." class="w-48 px-3 py-1 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white" />
-          <button id="sound-btn" onclick="toggleSound()" title="Звук уведомлений" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs cursor-pointer">🔔</button>
+          <button id="theme-btn" onclick="toggleTheme()" title="Сменить тему" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs cursor-pointer">☀️</button><button id="sound-btn" onclick="toggleSound()" title="Звук уведомлений" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs cursor-pointer">🔔</button>
           <span id="ws-status" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">Отключен</span>
         </div>
       </header>
@@ -108,9 +108,10 @@
       </div>
     </main>
   </div>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
+
 
 
 
