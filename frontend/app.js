@@ -61,7 +61,7 @@ async function loadRooms() {
   rooms.forEach(r => {
     const d = document.createElement('div');
     d.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg text-sm cursor-pointer ' + (r.id === currentRoomId ? 'bg-indigo-600 text-white font-medium' : 'text-slate-300 hover:bg-slate-800');
-    d.innerHTML = '<span class="truncate flex-1" onclick="selectRoom(' + r.id + ', \'' + r.name.replace(/'/g, "\\'") + '\')"># ' + r.name + '</span>' + (currentUser.role === 'admin' ? '<button onclick="deleteRoom(' + r.id + ')" class="text-xs px-1 text-red-300 cursor-pointer">✕</button>' : '');
+    d.innerHTML = '<span class="truncate flex-1" onclick="selectRoom(' + r.id + ', \'' + r.name.replace(/'/g, "\\'") + '\')">' + r.name + '</span>' + (currentUser.role === 'admin' ? '<button onclick="deleteRoom(' + r.id + ')" class="text-xs px-1 text-red-300 cursor-pointer">✕</button>' : '');
     list.appendChild(d);
   });
   if (!currentRoomId && rooms.length > 0) selectRoom(rooms[0].id, rooms[0].name);
