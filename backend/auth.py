@@ -45,3 +45,8 @@ def get_current_admin(current_user: models.User = Depends(get_current_user)) -> 
     return current_user
 
 
+
+def get_current_staff(current_user: models.User = Depends(get_current_user)) -> models.User:
+    if current_user.role not in ("admin", "moderator"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Требуются права администратора или модератора")
+    return current_user

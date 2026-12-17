@@ -54,3 +54,38 @@ def test_cannot_edit_or_dim_foreign_message():
     assert msgs[0]["text"] == "Секрет админа"
     assert msgs[0]["is_dimmed"] is False
     client.delete(f"/api/rooms/{rid}", headers=headers)
+
+
+def test_reply_and_moderator_permissions():
+    admin_res = client.post("/api/login", json={"username": "admin", "password": "admin"})
+    admin_headers = {"Authorization": f"Bearer {admin_res.json()['access_token']}"}
+    room = client.post("/api/rooms", json={"name": "ModTestRoom"}, headers=admin_headers).json()
+    rid = room["id"]
+
+    # 1. Тест цитирования ответа
+    with client.websocket_connect(f"/ws/{rid}/admin") as ws:
+        ws.receive_json()
+        ws.send_json({"type": "message", "text": "Исходный вопрос", "reply_to_user": "ivan", "reply_to_text": "Привет"})
+        msg = ws.receive_json()
+        assert msg["reply_to_user"] == "ivan" and msg["reply_to_text"] == "Привет"
+
+    # 2. Тест роли moderator (может создавать пользователей, но не может удалять комнаты/пользователей)
+    client.post("/api/users", json={"username": "mod_user", "password": "123", "role": "moderator"}, headers=admin_headers)
+    mod_res = client.post("/api/login", json={"username": "mod_user", "password": "123"})
+    mod_headers = {"Authorization": f"Bearer {mod_res.json()['access_token']}"}
+
+    created = client.post("/api/users", json={"username": "sub_user", "password": "123", "role": "user"}, headers=mod_headers)
+    assert created.status_code == 200
+    sub_id = created.json()["id"]
+
+    del_room = client.delete(f"/api/rooms/{rid}", headers=mod_headers)
+    assert del_room.status_code == 403
+
+    del_user = client.delete(f"/api/users/{sub_id}", headers=mod_headers)
+    assert del_user.status_code == 403
+
+    # Очистка от имени admin
+    client.delete(f"/api/users/{sub_id}", headers=admin_headers)
+    mod_id = [u["id"] for u in client.get("/api/users", headers=admin_headers).json() if u["username"] == "mod_user"][0]
+    client.delete(f"/api/users/{mod_id}", headers=admin_headers)
+    client.delete(f"/api/rooms/{rid}", headers=admin_headers)

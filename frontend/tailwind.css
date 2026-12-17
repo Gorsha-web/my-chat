@@ -147,3 +147,6 @@ body.theme-light .react-btn { background: #ffffff; border-color: #cbd5e1; color:
 
 .italic { font-style: italic; }
 .line-through { text-decoration: line-through; }
+
+.reply-quote { background: rgba(2, 6, 23, 0.35); border-left: 3px solid #818cf8; padding: 4px 8px; border-radius: 4px; margin-bottom: 6px; font-size: 0.75rem; }
+body.theme-light .reply-quote { background: rgba(15, 23, 42, 0.08); border-left-color: #4f46e5; }

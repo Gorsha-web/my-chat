@@ -1,4 +1,4 @@
-﻿let token = localStorage.getItem('chat_token') || '', currentUser = null, currentRoomId = null, ws = null, pendingImageUrl = null;
+﻿let token = localStorage.getItem('chat_token') || '', currentUser = null, currentRoomId = null, currentRoomName = '', ws = null, pendingImageUrl = null, pendingReply = null, roomMessagesCache = [];
 let soundEnabled = true, typingUsers = {}, typingTimers = {}, lastTypingSent = 0, reactionsState = {};
 
 function parseJwt(t) { try { return JSON.parse(atob(t.split('.')[1])); } catch (e) { return null; } }
@@ -51,7 +51,7 @@ async function initApp() {
   currentUser = { username: p.sub, role: p.role || 'user' };
   document.getElementById('login-screen').classList.add('hidden'); document.getElementById('app-screen').classList.remove('hidden');
   document.getElementById('current-username').textContent = currentUser.username; document.getElementById('user-badge').textContent = currentUser.role;
-  document.getElementById('nav-admin-btn').classList.toggle('hidden', currentUser.role !== 'admin');
+  document.getElementById('nav-admin-btn').classList.toggle('hidden', currentUser.role !== 'admin' && currentUser.role !== 'moderator');
   await loadRooms();
 }
 function switchTab(t) {
@@ -72,11 +72,11 @@ async function loadRooms() {
 async function createRoomPrompt() { const n = prompt('Название комнаты:'); if (n && n.trim()) { await api('/api/rooms', { method: 'POST', body: JSON.stringify({ name: n.trim() }) }); await loadRooms(); } }
 async function deleteRoom(id) { if (confirm('Удалить комнату?')) { await api('/api/rooms/' + id, { method: 'DELETE' }); if (currentRoomId === id) currentRoomId = null; await loadRooms(); } }
 async function selectRoom(id, name) {
-  switchTab('chat'); currentRoomId = id; typingUsers = {}; renderTyping();
+  switchTab('chat'); currentRoomId = id; currentRoomName = name; typingUsers = {}; renderTyping(); clearReply();
   document.getElementById('active-room-name').textContent = name;
   document.getElementById('search-input').value = '';
   await loadRooms();
-  const msgs = await api('/api/rooms/' + id + '/messages'), box = document.getElementById('messages-box'); box.innerHTML = '';
+  const msgs = await api('/api/rooms/' + id + '/messages'), box = document.getElementById('messages-box'); box.innerHTML = ''; roomMessagesCache = [];
   msgs.forEach(appendMessage); box.scrollTop = box.scrollHeight; connectWs(id);
 }
 function renderTyping() {
@@ -152,21 +152,52 @@ function dimMsg(id) {
     ws.send(JSON.stringify({ type: 'dim', msg_id: id }));
   }
 }
+function setReply(id, user) {
+  const el = document.getElementById('msg-text-' + id);
+  const txt = (el ? el.innerText : '').trim().slice(0, 120) || '[Изображение]';
+  pendingReply = { user: user, text: txt };
+  document.getElementById('reply-preview-user').textContent = user;
+  document.getElementById('reply-preview-text').textContent = txt;
+  document.getElementById('reply-preview-box').classList.remove('hidden');
+  document.getElementById('editor').focus();
+}
+function clearReply() {
+  pendingReply = null;
+  const b = document.getElementById('reply-preview-box');
+  if (b) b.classList.add('hidden');
+}
+function exportHistory() {
+  if (!roomMessagesCache.length) { alert('В этой комнате пока нет сообщений для сохранения'); return; }
+  const lines = ['История канала: ' + currentRoomName, 'Дата выгрузки: ' + new Date().toLocaleString('ru-RU'), '='.repeat(45), ''];
+  roomMessagesCache.forEach(m => {
+    const tmp = document.createElement('div'); tmp.innerHTML = m.text || '';
+    const cleanText = tmp.innerText.trim() || (m.image_url ? '[Изображение]' : '');
+    const flags = (m.is_edited ? ' [изменено]' : '') + (m.is_dimmed ? ' [отозвано]' : '');
+    if (m.reply_to_user) lines.push('  > В ответ ' + m.reply_to_user + ': ' + (m.reply_to_text || ''));
+    lines.push('[' + (m.time || '--:--') + '] ' + m.user + flags + ': ' + cleanText);
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'chat_' + (currentRoomName || 'history').replace(/[^a-zA-Zа-яА-Я0-9_-]/g, '_') + '.txt';
+  a.click();
+}
 function appendMessage(m) {
+  roomMessagesCache.push(m);
   const box = document.getElementById('messages-box'), me = m.user === currentUser.username, item = document.createElement('div');
   if (m.id) item.id = 'msg-row-' + m.id;
   item.className = 'msg-anim msg-row flex items-start gap-3 ' + (me ? 'flex-row-reverse' : '') + (m.is_dimmed ? ' msg-dimmed' : '');
   const av = '<div class="avatar" style="background:' + getAvatarColor(m.user) + '">' + m.user.slice(0, 2) + '</div>';
   const img = m.image_url ? '<img src="' + m.image_url + '" onclick="openLightbox(this.src)" />' : '';
-  const actions = (me && m.id) ? '<span class="msg-actions inline-flex items-center gap-1 ml-1">' +
-    '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">✏️</button>' +
-    '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button></span>' : '';
+  const actions = m.id ? '<span class="msg-actions inline-flex items-center gap-1 ml-1">' +
+    '<button type="button" onclick="setReply(' + m.id + ', \'' + m.user.replace(/'/g, "\\'") + '\')" title="Ответить на сообщение" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">↩️</button>' +
+    (me ? '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">✏️</button>' +
+    '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button>' : '') + '</span>' : '';
   const badges = '<span id="msg-edited-' + m.id + '" class="' + (m.is_edited ? '' : 'hidden ') + 'text-xs text-slate-400 cursor-help">(изменено)</span>' +
     '<span id="msg-dimmed-' + m.id + '" class="' + (m.is_dimmed ? '' : 'hidden ') + 'text-xs text-slate-400">(отозвано)</span>';
   const reacts = m.id ? '<div id="reacts-' + m.id + '" class="flex items-center gap-1 mt-1">' +
     ['👍', '❤️', '🔥', '😂'].map(em => '<button type="button" data-em="' + em + '" onclick="sendReaction(' + m.id + ', \'' + em + '\')" class="react-btn">' + em + '</button>').join('') + '</div>' : '';
   item.innerHTML = av + '<div class="flex flex-col ' + (me ? 'items-end' : 'items-start') + '"><div class="flex items-center gap-2 mb-1 px-1"><span class="text-xs font-semibold ' + (me ? 'text-indigo-400' : 'text-slate-300') + '">' + m.user + '</span><span class="text-xs text-slate-400">' + (m.time || '') + '</span>' + badges + actions + '</div>' +
-    '<div class="msg-content px-3 py-2 rounded-xl text-sm max-w-2xl ' + (me ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-100 border border-slate-700') + '"><div id="msg-text-' + m.id + '">' + (m.text || '') + '</div>' + img + '</div>' + reacts + '</div>';
+    '<div class="msg-content px-3 py-2 rounded-xl text-sm max-w-2xl ' + (me ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-100 border border-slate-700') + '">' + (m.reply_to_user ? '<div class="reply-quote"><div class="font-semibold text-indigo-300">' + m.reply_to_user + '</div><div class="truncate opacity-80">' + (m.reply_to_text || '') + '</div></div>' : '') + '<div id="msg-text-' + m.id + '">' + (m.text || '') + '</div>' + img + '</div>' + reacts + '</div>';
   box.appendChild(item);
 }
 function filterMessages() {
@@ -203,7 +234,7 @@ function sendMessage() {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   const ed = document.getElementById('editor'), html = ed.innerHTML.trim();
   if (!html && !pendingImageUrl) return;
-  ws.send(JSON.stringify({ type: 'message', text: html, image_url: pendingImageUrl })); ed.innerHTML = ''; clearPendingImage();
+  ws.send(JSON.stringify({ type: 'message', text: html, image_url: pendingImageUrl, reply_to_user: pendingReply ? pendingReply.user : null, reply_to_text: pendingReply ? pendingReply.text : null })); ed.innerHTML = ''; clearPendingImage(); clearReply();
 }
 async function loadUsers() {
   const users = await api('/api/users'), list = document.getElementById('users-list'); list.innerHTML = '';
@@ -211,7 +242,7 @@ async function loadUsers() {
     const r = document.createElement('div'); r.className = 'bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 flex items-center justify-between';
     r.innerHTML = '<div class="flex items-center gap-3"><span class="font-medium text-sm text-white">' + u.username + '</span><span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">' + u.role + '</span></div>' +
       '<div class="flex items-center gap-2"><button onclick="changeUserPass(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-slate-800 text-slate-200 rounded cursor-pointer">Сменить пароль</button>' +
-      (u.username !== currentUser.username ? '<button onclick="deleteUser(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-red-500/10 text-red-400 rounded cursor-pointer">Удалить</button>' : '') + '</div>';
+      (currentUser.role === 'admin' && u.username !== currentUser.username ? '<button onclick="deleteUser(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-red-500/10 text-red-400 rounded cursor-pointer">Удалить</button>' : '') + '</div>';
     list.appendChild(r);
   });
 }

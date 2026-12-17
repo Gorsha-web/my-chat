@@ -26,5 +26,7 @@ class Message(Base):
     is_dimmed = Column(Boolean, default=False)
     is_edited = Column(Boolean, default=False)
     old_content = Column(String, nullable=True)
+    reply_to_user = Column(String, nullable=True)
+    reply_to_text = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     room = relationship("Room", back_populates="messages")

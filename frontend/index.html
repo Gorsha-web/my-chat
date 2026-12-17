@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MyChat — Корпоративный мессенджер</title>
-  <link rel="stylesheet" href="tailwind.css?v=6" />
+  <link rel="stylesheet" href="tailwind.css?v=7" />
 </head>
 <body class="bg-slate-900 text-slate-100 h-screen flex flex-col">
   <div id="login-screen" class="flex-1 flex items-center justify-center p-4 bg-slate-950">
@@ -65,7 +65,7 @@
         </div>
         <div class="flex items-center gap-2">
           <input id="search-input" oninput="filterMessages()" type="text" placeholder="Поиск в чате..." class="w-48 px-3 py-1 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white" />
-          <button id="theme-btn" onclick="toggleTheme()" title="Сменить тему" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs cursor-pointer">☀️</button><button id="sound-btn" onclick="toggleSound()" title="Звук уведомлений" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs cursor-pointer">🔔</button>
+          <button id="export-btn" onclick="exportHistory()" title="Скачать историю чата (.txt)" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs cursor-pointer">📥</button><button id="theme-btn" onclick="toggleTheme()" title="Сменить тему" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs cursor-pointer">☀️</button><button id="sound-btn" onclick="toggleSound()" title="Звук уведомлений" class="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs cursor-pointer">🔔</button>
           <span id="ws-status" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">Отключен</span>
         </div>
       </header>
@@ -81,7 +81,7 @@
             <input id="file-picker" type="file" accept="image/*" class="hidden" onchange="uploadSelectedFile(this.files[0])" />
             <div class="inline-flex items-center gap-0.5 ml-2 pl-2 border-l border-slate-800"><button type="button" onclick="insertEmoji('😀')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">😀</button><button type="button" onclick="insertEmoji('😂')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">😂</button><button type="button" onclick="insertEmoji('👍')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">👍</button><button type="button" onclick="insertEmoji('❤️')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">❤️</button><button type="button" onclick="insertEmoji('🔥')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">🔥</button><button type="button" onclick="insertEmoji('🎉')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">🎉</button><button type="button" onclick="insertEmoji('🤔')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">🤔</button><button type="button" onclick="insertEmoji('👌')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">👌</button></div><span class="text-xs text-slate-400 ml-2">Ctrl+V: фото</span>
           </div>
-          <div id="pending-image-box" class="hidden mb-2 p-2 bg-slate-950 rounded-lg flex items-center justify-between border border-indigo-500/50">
+          <div id="reply-preview-box" class="hidden mb-2 px-3 py-1.5 bg-slate-950 rounded-lg flex items-center justify-between border-l-4 border-indigo-500"><div class="text-xs truncate"><span class="text-indigo-400 font-semibold" id="reply-preview-user"></span>: <span class="text-slate-300" id="reply-preview-text"></span></div><button type="button" onclick="clearReply()" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">✕</button></div><div id="pending-image-box" class="hidden mb-2 p-2 bg-slate-950 rounded-lg flex items-center justify-between border border-indigo-500/50">
             <div class="flex items-center gap-2">
               <img id="pending-image-preview" src="" class="h-12 rounded" />
               <span class="text-xs text-indigo-400">Изображение готово к отправке</span>
@@ -101,14 +101,14 @@
         <form id="create-user-form" class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-end gap-3">
           <div class="flex-1"><label class="text-xs text-slate-400">Логин</label><input id="new-user-name" type="text" required class="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white mt-1" /></div>
           <div class="flex-1"><label class="text-xs text-slate-400">Пароль</label><input id="new-user-pass" type="password" required class="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white mt-1" /></div>
-          <div><label class="text-xs text-slate-400">Роль</label><select id="new-user-role" class="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white mt-1"><option value="user">user</option><option value="admin">admin</option></select></div>
+          <div><label class="text-xs text-slate-400">Роль</label><select id="new-user-role" class="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white mt-1"><option value="user">user (Пользователь)</option><option value="moderator">moderator (Модератор)</option><option value="admin">admin (Админ)</option></select></div>
           <button type="submit" class="px-4 py-1.5 bg-indigo-600 text-white text-sm font-medium rounded-lg cursor-pointer">➕ Добавить</button>
         </form>
         <div id="users-list" class="space-y-2"></div>
       </div>
     </main>
   </div>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
 

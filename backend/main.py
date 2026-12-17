@@ -64,11 +64,11 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
     return {"access_token": token, "username": user.username, "role": user.role}
 
 @app.get("/api/users")
-def list_users(db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_admin)):
+def list_users(db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_staff)):
     return [{"id": u.id, "username": u.username, "role": u.role} for u in db.query(models.User).all()]
 
 @app.post("/api/users")
-def create_user(data: UserCreate, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_admin)):
+def create_user(data: UserCreate, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_staff)):
     if db.query(models.User).filter(models.User.username == data.username).first():
         raise HTTPException(status_code=400, detail="Пользователь уже существует")
     user = models.User(username=data.username, hashed_password=auth.get_password_hash(data.password), role=data.role)
@@ -77,7 +77,7 @@ def create_user(data: UserCreate, db: Session = Depends(get_db), _: models.User 
     return {"id": user.id, "username": user.username, "role": user.role}
 
 @app.put("/api/users/{user_id}/password")
-def change_password(user_id: int, data: PasswordChange, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_admin)):
+def change_password(user_id: int, data: PasswordChange, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_staff)):
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
@@ -110,7 +110,7 @@ def create_room(data: RoomCreate, db: Session = Depends(get_db), _: models.User 
     return {"id": room.id, "name": room.name}
 
 @app.delete("/api/rooms/{room_id}")
-def delete_room(room_id: int, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_user)):
+def delete_room(room_id: int, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_admin)):
     room = db.query(models.Room).filter(models.Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail="Комната не найдена")
@@ -121,7 +121,7 @@ def delete_room(room_id: int, db: Session = Depends(get_db), _: models.User = De
 @app.get("/api/rooms/{room_id}/messages")
 def get_messages(room_id: int, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_user)):
     msgs = db.query(models.Message).filter(models.Message.room_id == room_id).order_by(models.Message.id.asc()).all()
-    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_edited": bool(m.is_edited), "old_text": m.old_content} for m in msgs]
+    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_edited": bool(m.is_edited), "old_text": m.old_content, "reply_to_user": m.reply_to_user, "reply_to_text": m.reply_to_text} for m in msgs]
 
 @app.post("/api/upload")
 async def upload_image(file: UploadFile = File(...), _: models.User = Depends(auth.get_current_user)):
@@ -199,11 +199,11 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str):
                 continue
             db = SessionLocal()
             try:
-                msg = models.Message(room_id=room_id, username=username, content=payload.get("text", ""), image_url=payload.get("image_url"))
+                msg = models.Message(room_id=room_id, username=username, content=payload.get("text", ""), image_url=payload.get("image_url"), reply_to_user=payload.get("reply_to_user"), reply_to_text=payload.get("reply_to_text"))
                 db.add(msg)
                 db.commit()
                 db.refresh(msg)
-                out = json.dumps({"type": "message", "id": msg.id, "user": msg.username, "text": msg.content, "image_url": msg.image_url, "time": msg.created_at.strftime("%H:%M")})
+                out = json.dumps({"type": "message", "id": msg.id, "user": msg.username, "text": msg.content, "image_url": msg.image_url, "time": msg.created_at.strftime("%H:%M"), "reply_to_user": msg.reply_to_user, "reply_to_text": msg.reply_to_text})
             finally:
                 db.close()
             await manager.broadcast(room_id, out)
