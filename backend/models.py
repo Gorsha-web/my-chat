@@ -25,6 +25,7 @@ class Message(Base):
     image_url = Column(String, nullable=True)
     is_dimmed = Column(Boolean, default=False)
     is_moderated = Column(Boolean, default=False)
+    is_pinned = Column(Boolean, default=False)
     is_edited = Column(Boolean, default=False)
     old_content = Column(String, nullable=True)
     reply_to_user = Column(String, nullable=True)

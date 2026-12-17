@@ -17,6 +17,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_moderated BOOLEAN DEFAULT FALSE"))
+        conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN DEFAULT FALSE"))
     db = SessionLocal()
     try:
         if not db.query(models.User).filter(models.User.username == "admin").first():
@@ -72,7 +73,9 @@ def list_users(db: Session = Depends(get_db), _: models.User = Depends(auth.get_
     return [{"id": u.id, "username": u.username, "role": u.role} for u in db.query(models.User).all()]
 
 @app.post("/api/users")
-def create_user(data: UserCreate, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_staff)):
+def create_user(data: UserCreate, db: Session = Depends(get_db), staff: models.User = Depends(auth.get_current_staff)):
+    if staff.role != "admin" and data.role != "user":
+        raise HTTPException(status_code=403, detail="Модератор может создавать только обычных пользователей (user)")
     if db.query(models.User).filter(models.User.username == data.username).first():
         raise HTTPException(status_code=400, detail="Пользователь уже существует")
     user = models.User(username=data.username, hashed_password=auth.get_password_hash(data.password), role=data.role)
@@ -81,10 +84,12 @@ def create_user(data: UserCreate, db: Session = Depends(get_db), _: models.User 
     return {"id": user.id, "username": user.username, "role": user.role}
 
 @app.put("/api/users/{user_id}/password")
-def change_password(user_id: int, data: PasswordChange, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_staff)):
+def change_password(user_id: int, data: PasswordChange, db: Session = Depends(get_db), staff: models.User = Depends(auth.get_current_staff)):
     user = db.query(models.User).filter(models.User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
+    if staff.role != "admin" and user.role != "user":
+        raise HTTPException(status_code=403, detail="Модератор может менять пароль только обычным пользователям")
     user.hashed_password = auth.get_password_hash(data.password)
     db.commit()
     return {"status": "ok"}
@@ -130,7 +135,7 @@ def get_messages(room_id: int, db: Session = Depends(get_db), _: models.User = D
     if mids:
         for r in db.query(models.Reaction).filter(models.Reaction.message_id.in_(mids)).all():
             rmap.setdefault(r.message_id, {}).setdefault(r.emoji, []).append(r.username)
-    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_moderated": bool(m.is_moderated), "is_edited": bool(m.is_edited), "old_text": m.old_content, "reply_to_user": m.reply_to_user, "reply_to_text": m.reply_to_text, "reactions": rmap.get(m.id, {})} for m in msgs]
+    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_moderated": bool(m.is_moderated), "is_pinned": bool(getattr(m, "is_pinned", False)), "is_edited": bool(m.is_edited), "old_text": m.old_content, "reply_to_user": m.reply_to_user, "reply_to_text": m.reply_to_text, "reactions": rmap.get(m.id, {})} for m in msgs]
 
 ALLOWED_IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -247,9 +252,26 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str, 
                         msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id")).first()
                         if msg:
                             msg.content, msg.image_url, msg.old_content = "🚫 <i>Сообщение скрыто администрацией за нарушение правил</i>", None, None
-                            msg.is_edited, msg.is_dimmed, msg.is_moderated = False, True, True
+                            msg.is_edited, msg.is_dimmed, msg.is_moderated, msg.is_pinned = False, True, True, False
                             db.commit()
                             await manager.broadcast(room_id, json.dumps({"type": "hide", "msg_id": msg.id, "text": msg.content, "is_moderated": True}))
+                finally: db.close()
+                continue
+            if ev == "pin":
+                db = SessionLocal()
+                try:
+                    caller = db.query(models.User).filter(models.User.username == au.username).first()
+                    if caller and caller.role in ("admin", "moderator"):
+                        target_id = payload.get("msg_id")
+                        db.query(models.Message).filter(models.Message.room_id == room_id, models.Message.is_pinned == True).update({"is_pinned": False})
+                        pinned_data = None
+                        if target_id:
+                            msg = db.query(models.Message).filter(models.Message.id == target_id, models.Message.room_id == room_id).first()
+                            if msg and not getattr(msg, "is_moderated", False):
+                                msg.is_pinned = True
+                                pinned_data = {"id": msg.id, "user": msg.username, "text": msg.content}
+                        db.commit()
+                        await manager.broadcast(room_id, json.dumps({"type": "pin", "pinned": pinned_data}))
                 finally: db.close()
                 continue
             if ev == "dim":

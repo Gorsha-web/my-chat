@@ -69,6 +69,8 @@
           <span id="ws-status" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">Отключен</span>
         </div>
       </header>
+
+      <div id="pinned-bar" class="hidden px-6 py-2 bg-indigo-950/60 border-b border-indigo-500/30 flex items-center justify-between gap-3 shrink-0"><div onclick="scrollToPinned()" class="flex items-center gap-2 text-xs text-indigo-200 truncate cursor-pointer"><span class="text-amber-400">📌</span><span class="font-semibold" id="pinned-user"></span>: <span id="pinned-text" class="truncate opacity-90"></span></div><button id="unpin-btn" onclick="pinMsg(null)" title="Открепить сообщение" class="hidden text-xs text-slate-400 hover:text-white cursor-pointer px-1">✕</button></div>
       <div id="messages-box" class="flex-1 overflow-y-auto p-6 space-y-4"></div>
       <div class="px-4 pt-2 pb-4 border-t border-slate-800 bg-slate-950 shrink-0">
         <div id="typing-bar" class="h-5 mb-1 px-2 flex items-center gap-1.5 text-xs text-indigo-400"></div>

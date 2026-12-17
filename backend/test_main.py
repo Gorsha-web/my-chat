@@ -97,3 +97,31 @@ def test_upload_validation():
     assert bad_ext.status_code == 400
     too_big = client.post("/api/upload", files={"file": ("big.png", b"0" * (5 * 1024 * 1024 + 10), "image/png")}, headers=headers)
     assert too_big.status_code == 400
+
+
+def test_pin_and_moderator_restrictions():
+    admin_tok = get_tok("admin", "admin")
+    ah = {"Authorization": f"Bearer {admin_tok}"}
+    mod_tok = get_tok("mod_sec", "123", "moderator", ah)
+    mh = {"Authorization": f"Bearer {mod_tok}"}
+
+    assert client.post("/api/users", json={"username": "evil_adm", "password": "123", "role": "admin"}, headers=mh).status_code == 403
+    admin_id = [u["id"] for u in client.get("/api/users", headers=ah).json() if u["username"] == "admin"][0]
+    assert client.put(f"/api/users/{admin_id}/password", json={"password": "hack"}, headers=mh).status_code == 403
+
+    room = client.post("/api/rooms", json={"name": "PinRoom"}, headers=ah).json()
+    rid = room["id"]
+    with client.websocket_connect(f"/ws/{rid}/mod_sec?token={mod_tok}") as ws:
+        ws.receive_json()
+        ws.send_json({"type": "message", "text": "Важный регламент"})
+        mid = ws.receive_json()["id"]
+        ws.send_json({"type": "pin", "msg_id": mid})
+        pin_ev = ws.receive_json()
+        assert pin_ev["type"] == "pin" and pin_ev["pinned"]["id"] == mid
+
+    msgs = client.get(f"/api/rooms/{rid}/messages", headers=ah).json()
+    assert msgs[0]["is_pinned"] is True
+
+    mod_id = [u["id"] for u in client.get("/api/users", headers=ah).json() if u["username"] == "mod_sec"][0]
+    client.delete(f"/api/users/{mod_id}", headers=ah)
+    client.delete(f"/api/rooms/{rid}", headers=ah)

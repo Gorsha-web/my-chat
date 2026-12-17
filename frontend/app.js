@@ -79,7 +79,7 @@ async function selectRoom(id, name) {
   document.getElementById('active-room-name').textContent = name;
   document.getElementById('search-input').value = '';
   await loadRooms();
-  const msgs = await api('/api/rooms/' + id + '/messages'), box = document.getElementById('messages-box'); box.innerHTML = ''; roomMessagesCache = [];
+  const msgs = await api('/api/rooms/' + id + '/messages'), box = document.getElementById('messages-box'); box.innerHTML = ''; roomMessagesCache = []; renderPinnedBar(null);
   msgs.forEach(appendMessage); box.scrollTop = box.scrollHeight; connectWs(id);
 }
 function renderTyping() {
@@ -93,7 +93,7 @@ function connectWs(id) {
   const st = document.getElementById('ws-status'), ob = document.getElementById('online-badge');
   ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws/' + id + '/' + encodeURIComponent(currentUser.username) + '?token=' + encodeURIComponent(token));
   ws.onopen = () => { st.textContent = 'В сети'; st.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400'; };
-  ws.onclose = () => { st.textContent = 'Отключен'; st.className = 'text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400'; };
+  ws.onclose = () => { st.textContent = 'Переподключение...'; st.className = 'text-xs px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400'; if (currentRoomId === id && token) setTimeout(() => { if (currentRoomId === id && token) connectWs(id); }, 3000); };
   ws.onmessage = (e) => {
     const data = JSON.parse(e.data);
     if (data.type === 'online') { ob.textContent = data.users.length + ' онлайн'; ob.title = 'В канале: ' + data.users.join(', '); return; }
@@ -104,6 +104,7 @@ function connectWs(id) {
       typingTimers[data.user] = setTimeout(() => { delete typingUsers[data.user]; renderTyping(); }, 2500);
       return;
     }
+    if (data.type === 'pin') { renderPinnedBar(data.pinned); return; }
     if (data.type === 'reaction') { applyReaction(data.msg_id, data.emoji, data.user); return; }
     if (data.type === 'edit') {
       const el = document.getElementById('msg-text-' + data.msg_id);
@@ -121,6 +122,7 @@ function connectWs(id) {
       if (dimBadge) { dimBadge.textContent = '(скрыто модератором)'; dimBadge.classList.remove('hidden'); }
       const cached = roomMessagesCache.find(x => x.id === data.msg_id);
       if (cached) { cached.text = data.text; cached.image_url = null; cached.old_text = null; cached.is_edited = false; cached.is_dimmed = true; cached.is_moderated = true; }
+      if (pinnedMsgId === data.msg_id) renderPinnedBar(null);
       return;
     }
     if (data.type === 'dim') {
@@ -162,6 +164,24 @@ function editMsg(id) {
   if (next !== null && next.trim() && ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'edit', msg_id: id, text: next.trim() }));
   }
+}
+let pinnedMsgId = null;
+function renderPinnedBar(p) {
+  const bar = document.getElementById('pinned-bar'), u = document.getElementById('pinned-user'), t = document.getElementById('pinned-text'), ub = document.getElementById('unpin-btn');
+  if (!bar) return;
+  if (!p) { pinnedMsgId = null; bar.classList.add('hidden'); return; }
+  pinnedMsgId = p.id;
+  const tmp = document.createElement('div'); tmp.innerHTML = p.text || '';
+  u.textContent = p.user;
+  t.textContent = tmp.innerText.trim() || '[Изображение]';
+  bar.classList.remove('hidden');
+  if (ub) ub.classList.toggle('hidden', currentUser.role !== 'admin' && currentUser.role !== 'moderator');
+}
+function pinMsg(id) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'pin', msg_id: id })); }
+function scrollToPinned() {
+  if (!pinnedMsgId) return;
+  const el = document.getElementById('msg-row-' + pinnedMsgId);
+  if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.style.outline = '2px solid #6366f1'; setTimeout(() => el.style.outline = '', 1500); }
 }
 function hideMsg(id) { if (confirm('Скрыть содержание этого сообщения заглушкой?') && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'hide', msg_id: id })); }
 function dimMsg(id) {
@@ -209,7 +229,7 @@ function appendMessage(m) {
     '<button type="button" onclick="setReply(' + m.id + ', \'' + m.user.replace(/'/g, "\\'") + '\')" title="Ответить на сообщение" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">↩️</button>' +
     ((me && !m.is_moderated) ? '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="author-msg-btn text-xs text-slate-400 hover:text-white cursor-pointer px-1">✏️</button>' +
     '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="author-msg-btn text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button>' : '') +
-    ((currentUser.role === 'admin' || currentUser.role === 'moderator') ? '<button type="button" onclick="hideMsg(' + m.id + ')" title="Скрыть содержание (Модерация)" class="text-xs text-amber-400 hover:text-amber-300 cursor-pointer px-1">🚫</button>' : '') + '</span>' : '';
+    ((currentUser.role === 'admin' || currentUser.role === 'moderator') ? (!m.is_moderated ? '<button type="button" onclick="pinMsg(' + m.id + ')" title="Закрепить вверху канала" class="author-msg-btn text-xs text-slate-400 hover:text-amber-300 cursor-pointer px-1">📌</button>' : '') + '<button type="button" onclick="hideMsg(' + m.id + ')" title="Скрыть содержание (Модерация)" class="text-xs text-amber-400 hover:text-amber-300 cursor-pointer px-1">🚫</button>' : '') + '</span>' : '';
   const badges = '<span id="msg-edited-' + m.id + '" class="' + (m.is_edited ? '' : 'hidden ') + 'text-xs text-slate-400 cursor-help">(изменено)</span>' +
     '<span id="msg-dimmed-' + m.id + '" class="' + (m.is_dimmed ? '' : 'hidden ') + 'text-xs text-slate-400">' + (m.is_moderated ? '(скрыто модератором)' : '(отозвано)') + '</span>';
   const reacts = m.id ? '<div id="reacts-' + m.id + '" class="flex items-center gap-1 mt-1">' +
@@ -217,6 +237,7 @@ function appendMessage(m) {
   item.innerHTML = av + '<div class="flex flex-col ' + (me ? 'items-end' : 'items-start') + '"><div class="flex items-center gap-2 mb-1 px-1"><span class="text-xs font-semibold ' + (me ? 'text-indigo-400' : 'text-slate-300') + '">' + m.user + '</span><span class="text-xs text-slate-400">' + (m.time || '') + '</span>' + badges + actions + '</div>' +
     '<div class="msg-content px-3 py-2 rounded-xl text-sm max-w-2xl ' + (me ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-100 border border-slate-700') + '">' + (m.reply_to_user ? '<div class="reply-quote"><div class="font-semibold text-indigo-300">' + m.reply_to_user + '</div><div class="truncate opacity-80">' + (m.reply_to_text || '') + '</div></div>' : '') + '<div id="msg-text-' + m.id + '">' + (m.text || '') + '</div>' + img + '</div>' + reacts + '</div>';
   box.appendChild(item);
+  if (m.is_pinned && !m.is_moderated) renderPinnedBar({ id: m.id, user: m.user, text: m.text });
   if (m.id && m.reactions) {
     Object.entries(m.reactions).forEach(([em, users]) => {
       (users || []).forEach(u => applyReaction(m.id, em, u));
@@ -260,11 +281,16 @@ function sendMessage() {
   ws.send(JSON.stringify({ type: 'message', text: html, image_url: pendingImageUrl, reply_to_user: pendingReply ? pendingReply.user : null, reply_to_text: pendingReply ? pendingReply.text : null })); ed.innerHTML = ''; clearPendingImage(); clearReply();
 }
 async function loadUsers() {
+  const roleSel = document.getElementById('new-user-role');
+  if (roleSel && currentUser.role !== 'admin') {
+    roleSel.innerHTML = '<option value="user">user (Пользователь)</option>';
+  }
   const users = await api('/api/users'), list = document.getElementById('users-list'); list.innerHTML = '';
   users.forEach(u => {
+    const canManage = currentUser.role === 'admin' || u.role === 'user';
     const r = document.createElement('div'); r.className = 'bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 flex items-center justify-between';
     r.innerHTML = '<div class="flex items-center gap-3"><span class="font-medium text-sm text-white">' + u.username + '</span><span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">' + u.role + '</span></div>' +
-      '<div class="flex items-center gap-2"><button onclick="changeUserPass(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-slate-800 text-slate-200 rounded cursor-pointer">Сменить пароль</button>' +
+      '<div class="flex items-center gap-2">' + (canManage ? '<button onclick="changeUserPass(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-slate-800 text-slate-200 rounded cursor-pointer">Сменить пароль</button>' : '') +
       (currentUser.role === 'admin' && u.username !== currentUser.username ? '<button onclick="deleteUser(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-red-500/10 text-red-400 rounded cursor-pointer">Удалить</button>' : '') + '</div>';
     list.appendChild(r);
   });
