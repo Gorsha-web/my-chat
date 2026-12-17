@@ -1,4 +1,4 @@
-﻿name: CI Tests
+name: CI Tests
 on: [push, pull_request]
 jobs:
   test:
@@ -7,10 +7,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - run: npm --prefix frontend install --no-package-lock && npm --prefix frontend test
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r backend/requirements.txt "bcrypt==4.0.1"
-      - run: mkdir -p uploads && PYTHONPATH=. DATABASE_URL=sqlite:///./test.db pytest backend
+      - run: pip install fastapi uvicorn sqlalchemy psycopg[binary] PyJWT "passlib[bcrypt]" "bcrypt==4.0.1" python-multipart websockets httpx pytest
+      - run: PYTHONPATH=. DATABASE_URL=sqlite:///./test.db pytest backend -v
