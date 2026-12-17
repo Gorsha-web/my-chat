@@ -99,6 +99,20 @@ function connectWs(id) {
       return;
     }
     if (data.type === 'reaction') { applyReaction(data.msg_id, data.emoji, data.user); return; }
+    if (data.type === 'edit') {
+      const el = document.getElementById('msg-text-' + data.msg_id);
+      const badge = document.getElementById('msg-edited-' + data.msg_id);
+      if (el) el.innerHTML = data.text;
+      if (badge) badge.classList.remove('hidden');
+      return;
+    }
+    if (data.type === 'dim') {
+      const row = document.getElementById('msg-row-' + data.msg_id);
+      const badge = document.getElementById('msg-dimmed-' + data.msg_id);
+      if (row) row.classList.toggle('msg-dimmed', !!data.is_dimmed);
+      if (badge) badge.classList.toggle('hidden', !data.is_dimmed);
+      return;
+    }
     delete typingUsers[data.user]; renderTyping();
     if (data.user !== currentUser.username) playPing();
     appendMessage(data);
@@ -123,15 +137,33 @@ function applyReaction(msgId, emoji, user) {
     btn.textContent = cnt > 0 ? (em + ' ' + cnt) : em;
   });
 }
+function editMsg(id) {
+  const el = document.getElementById('msg-text-' + id);
+  const next = prompt('Изменить сообщение:', el ? el.innerText : '');
+  if (next !== null && next.trim() && ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'edit', msg_id: id, text: next.trim() }));
+  }
+}
+function dimMsg(id) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'dim', msg_id: id }));
+  }
+}
 function appendMessage(m) {
   const box = document.getElementById('messages-box'), me = m.user === currentUser.username, item = document.createElement('div');
-  item.className = 'msg-anim msg-row flex items-start gap-3 ' + (me ? 'flex-row-reverse' : '');
+  if (m.id) item.id = 'msg-row-' + m.id;
+  item.className = 'msg-anim msg-row flex items-start gap-3 ' + (me ? 'flex-row-reverse' : '') + (m.is_dimmed ? ' msg-dimmed' : '');
   const av = '<div class="avatar" style="background:' + getAvatarColor(m.user) + '">' + m.user.slice(0, 2) + '</div>';
   const img = m.image_url ? '<img src="' + m.image_url + '" onclick="openLightbox(this.src)" />' : '';
+  const actions = (me && m.id) ? '<span class="msg-actions inline-flex items-center gap-1 ml-1">' +
+    '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">✏️</button>' +
+    '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button></span>' : '';
+  const badges = '<span id="msg-edited-' + m.id + '" class="' + (m.is_edited ? '' : 'hidden ') + 'text-xs text-slate-400">(изменено)</span>' +
+    '<span id="msg-dimmed-' + m.id + '" class="' + (m.is_dimmed ? '' : 'hidden ') + 'text-xs text-slate-400">(отозвано)</span>';
   const reacts = m.id ? '<div id="reacts-' + m.id + '" class="flex items-center gap-1 mt-1">' +
     ['👍', '❤️', '🔥', '😂'].map(em => '<button type="button" data-em="' + em + '" onclick="sendReaction(' + m.id + ', \'' + em + '\')" class="react-btn">' + em + '</button>').join('') + '</div>' : '';
-  item.innerHTML = av + '<div class="flex flex-col ' + (me ? 'items-end' : 'items-start') + '"><div class="flex items-center gap-2 mb-1 px-1"><span class="text-xs font-semibold ' + (me ? 'text-indigo-400' : 'text-slate-300') + '">' + m.user + '</span><span class="text-xs text-slate-400">' + (m.time || '') + '</span></div>' +
-    '<div class="msg-content px-3 py-2 rounded-xl text-sm max-w-2xl ' + (me ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-100 border border-slate-700') + '"><div>' + (m.text || '') + '</div>' + img + '</div>' + reacts + '</div>';
+  item.innerHTML = av + '<div class="flex flex-col ' + (me ? 'items-end' : 'items-start') + '"><div class="flex items-center gap-2 mb-1 px-1"><span class="text-xs font-semibold ' + (me ? 'text-indigo-400' : 'text-slate-300') + '">' + m.user + '</span><span class="text-xs text-slate-400">' + (m.time || '') + '</span>' + badges + actions + '</div>' +
+    '<div class="msg-content px-3 py-2 rounded-xl text-sm max-w-2xl ' + (me ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-100 border border-slate-700') + '"><div id="msg-text-' + m.id + '">' + (m.text || '') + '</div>' + img + '</div>' + reacts + '</div>';
   box.appendChild(item);
 }
 function filterMessages() {

@@ -1,4 +1,4 @@
-﻿from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Text
+﻿from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, Text
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from .database import Base
@@ -23,5 +23,8 @@ class Message(Base):
     username = Column(String, nullable=False)
     content = Column(Text, default="")
     image_url = Column(String, nullable=True)
+    is_dimmed = Column(Boolean, default=False)
+    is_edited = Column(Boolean, default=False)
+    old_content = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     room = relationship("Room", back_populates="messages")

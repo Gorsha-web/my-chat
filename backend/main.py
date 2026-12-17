@@ -120,7 +120,7 @@ def delete_room(room_id: int, db: Session = Depends(get_db), _: models.User = De
 @app.get("/api/rooms/{room_id}/messages")
 def get_messages(room_id: int, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_user)):
     msgs = db.query(models.Message).filter(models.Message.room_id == room_id).order_by(models.Message.id.asc()).all()
-    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M")} for m in msgs]
+    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_edited": bool(m.is_edited), "old_text": m.old_content} for m in msgs]
 
 @app.post("/api/upload")
 async def upload_image(file: UploadFile = File(...), _: models.User = Depends(auth.get_current_user)):
@@ -168,6 +168,30 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str):
             ev_type = payload.get("type", "message")
             if ev_type == "typing":
                 await manager.broadcast(room_id, json.dumps({"type": "typing", "user": username}))
+                continue
+            if ev_type == "edit":
+                db = SessionLocal()
+                try:
+                    msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id"), models.Message.username == username).first()
+                    if msg:
+                        if not msg.old_content: msg.old_content = msg.content
+                        msg.content = payload.get("text", msg.content)
+                        msg.is_edited = True
+                        db.commit()
+                        await manager.broadcast(room_id, json.dumps({"type": "edit", "msg_id": msg.id, "text": msg.content, "old_text": msg.old_content}))
+                finally:
+                    db.close()
+                continue
+            if ev_type == "dim":
+                db = SessionLocal()
+                try:
+                    msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id"), models.Message.username == username).first()
+                    if msg:
+                        msg.is_dimmed = not bool(msg.is_dimmed)
+                        db.commit()
+                        await manager.broadcast(room_id, json.dumps({"type": "dim", "msg_id": msg.id, "is_dimmed": msg.is_dimmed}))
+                finally:
+                    db.close()
                 continue
             if ev_type == "react":
                 await manager.broadcast(room_id, json.dumps({"type": "reaction", "msg_id": payload.get("msg_id"), "emoji": payload.get("emoji"), "user": username}))
