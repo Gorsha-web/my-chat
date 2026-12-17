@@ -8,7 +8,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: rm -f frontend/.npmrc && npm --prefix frontend install && npm --prefix frontend test
+      - run: npm --prefix frontend install --no-package-lock && npm --prefix frontend test
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
