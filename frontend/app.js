@@ -188,3 +188,4 @@ document.getElementById('create-user-form').onsubmit = async (e) => {
 async function changeUserPass(id, name) { const p = prompt('Новый пароль для ' + name + ':'); if (p) { await api('/api/users/' + id + '/password', { method: 'PUT', body: JSON.stringify({ password: p }) }); alert('Пароль обновлен'); } }
 async function deleteUser(id, name) { if (confirm('Удалить ' + name + '?')) { await api('/api/users/' + id, { method: 'DELETE' }); await loadUsers(); } }
 if (token) initApp();
+
