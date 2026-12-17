@@ -194,7 +194,8 @@ function appendMessage(m) {
   const actions = m.id ? '<span class="msg-actions inline-flex items-center gap-1 ml-1">' +
     '<button type="button" onclick="setReply(' + m.id + ', \'' + m.user.replace(/'/g, "\\'") + '\')" title="Ответить на сообщение" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">↩️</button>' +
     (me ? '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">✏️</button>' +
-    '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button>' : '') + '</span>' : '';
+    '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button>' : '') +
+    ((currentUser.role === 'admin' || currentUser.role === 'moderator') ? '<button type="button" onclick="hideMsg(' + m.id + ')" title="Скрыть содержание (Модерация)" class="text-xs text-amber-400 hover:text-amber-300 cursor-pointer px-1">🚫</button>' : '') + '</span>' : '';
   const badges = '<span id="msg-edited-' + m.id + '" class="' + (m.is_edited ? '' : 'hidden ') + 'text-xs text-slate-400 cursor-help">(изменено)</span>' +
     '<span id="msg-dimmed-' + m.id + '" class="' + (m.is_dimmed ? '' : 'hidden ') + 'text-xs text-slate-400">(отозвано)</span>';
   const reacts = m.id ? '<div id="reacts-' + m.id + '" class="flex items-center gap-1 mt-1">' +
