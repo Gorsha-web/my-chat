@@ -1,75 +1,131 @@
 ﻿<!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <title>Многопользовательский чат (Vue + Nuxt UI стиль)</title>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; color: #f8fafc; padding: 16px; }
-    .card { width: 100%; max-width: 480px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); overflow: hidden; }
-    .header { padding: 16px 20px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
-    .header h1 { margin: 0; font-size: 18px; font-weight: 700; }
-    .badge { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; display: none; }
-    .body { padding: 20px; }
-    input { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; outline: none; }
-    input:focus { border-color: #22c55e; }
-    button { width: 100%; padding: 10px 16px; margin-top: 12px; border-radius: 8px; border: none; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
-    button:hover { background: #16a34a; }
-    .messages { height: 300px; overflow-y: auto; border: 1px solid #334155; background: #0f172a; border-radius: 8px; padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
-    .msg { font-size: 14px; line-height: 1.4; }
-    .user { font-weight: 700; color: #4ade80; }
-    .row { display: flex; gap: 8px; }
-    .row button { width: auto; margin-top: 0; }
-    .hidden { display: none; }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyChat</title>
+  <link rel="stylesheet" href="tailwind.css" />
 </head>
-<body>
-  <div class="card">
-    <div class="header">
-      <h1>Многопользовательский чат</h1>
-      <span id="userBadge" class="badge"></span>
-    </div>
-    <div class="body">
-      <div id="loginBox">
-        <input id="nameInput" placeholder="Введите ваше имя..." onkeydown="if(event.key==='Enter') joinChat()">
-        <button onclick="joinChat()">Войти в чат</button>
-      </div>
-      <div id="chatBox" class="hidden">
-        <div id="messages" class="messages"></div>
-        <div class="row">
-          <input id="msgInput" placeholder="Напишите сообщение..." onkeydown="if(event.key==='Enter') sendMsg()">
-          <button onclick="sendMsg()">Отправить</button>
+<body class="bg-slate-900 text-slate-100 h-screen flex flex-col">
+  <div id="login-screen" class="flex-1 flex items-center justify-center p-4 bg-slate-950">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-lg">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="p-2 bg-indigo-600 rounded-lg text-white">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-white">MyChat</h1>
+          <p class="text-xs text-slate-400">Вход в рабочее пространство</p>
         </div>
       </div>
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="text-xs font-medium text-slate-400 mb-1">Логин</label>
+          <input id="login-username" type="text" required placeholder="admin" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-white mt-1" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-400 mb-1">Пароль</label>
+          <input id="login-password" type="password" required placeholder="•••••" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-white mt-1" />
+        </div>
+        <div id="login-error" class="hidden text-xs text-red-400 bg-red-500/10 p-2 rounded"></div>
+        <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm rounded-lg cursor-pointer transition flex items-center justify-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Войти в чат
+        </button>
+      </form>
     </div>
   </div>
-  <script>
-    let ws = null;
-    function joinChat() {
-      const name = document.getElementById('nameInput').value.trim();
-      if (!name) return;
-      ws = new WebSocket(`ws://127.0.0.1:8000/ws/${encodeURIComponent(name)}`);
-      ws.onmessage = (e) => {
-        const data = JSON.parse(e.data);
-        const box = document.getElementById('messages');
-        const div = document.createElement('div');
-        div.className = 'msg';
-        div.innerHTML = `<span class="user">${data.user}:</span> ${data.text}`;
-        box.appendChild(div);
-        box.scrollTop = box.scrollHeight;
-      };
-      document.getElementById('loginBox').classList.add('hidden');
-      document.getElementById('chatBox').classList.remove('hidden');
-      const badge = document.getElementById('userBadge');
-      badge.textContent = name;
-      badge.style.display = 'inline-block';
-    }
-    function sendMsg() {
-      const input = document.getElementById('msgInput');
-      if (!input.value.trim() || !ws) return;
-      ws.send(input.value);
-      input.value = '';
-    }
-  </script>
+
+  <div id="app-screen" class="hidden flex-1 flex h-screen min-h-0">
+    <aside class="w-64 bg-slate-950 border-r border-slate-800 flex flex-col shrink-0">
+      <div class="h-14 px-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2 font-bold text-white">MyChat</div>
+        <span id="user-badge" class="text-xs px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-400 font-medium"></span>
+      </div>
+      <div class="p-3 border-b border-slate-800 space-y-1">
+        <button id="nav-chat-btn" onclick="switchTab('chat')" class="w-full px-3 py-2 rounded-lg text-sm font-medium bg-slate-800 text-white flex items-center gap-2 cursor-pointer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Комнаты чата
+        </button>
+        <button id="nav-admin-btn" onclick="switchTab('admin')" class="hidden w-full px-3 py-2 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800 flex items-center gap-2 cursor-pointer transition">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          Пользователи
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-3">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Каналы</span>
+          <button onclick="createRoomPrompt()" title="Создать комнату" class="p-1 text-slate-400 hover:bg-slate-800 rounded cursor-pointer">+</button>
+        </div>
+        <div id="rooms-list" class="space-y-1"></div>
+      </div>
+      <div class="p-3 border-t border-slate-800 flex items-center justify-between bg-slate-900">
+        <div class="text-sm font-medium text-slate-200 truncate" id="current-username"></div>
+        <button onclick="logout()" title="Выйти" class="p-1.5 text-slate-400 hover:bg-slate-800 rounded-lg cursor-pointer transition">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </aside>
+    <main id="chat-view" class="flex-1 flex flex-col min-h-0 bg-slate-900">
+      <header class="h-14 px-6 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-slate-400 font-bold text-lg">#</span>
+          <h2 id="active-room-name" class="font-semibold text-white">Выберите комнату</h2>
+        </div>
+        <span id="ws-status" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400">Отключен</span>
+      </header>
+      <div id="messages-box" class="flex-1 overflow-y-auto p-6 space-y-4"></div>
+      <div class="p-4 border-t border-slate-800 bg-slate-950 shrink-0">
+        <div class="bg-slate-900 border border-slate-700 rounded-xl p-2">
+          <div class="flex items-center gap-1 pb-2 mb-2 border-b border-slate-800">
+            <button type="button" onclick="formatDoc('bold')" title="Жирный" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer font-bold">B</button>
+            <button type="button" onclick="insertCode()" title="Код" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer">&lt;/&gt;</button>
+            <button type="button" onclick="insertLink()" title="Ссылка" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer">🔗</button>
+            <span class="text-xs text-slate-400 ml-2">Вставка картинок: Ctrl+V</span>
+          </div>
+          <div id="pending-image-box" class="hidden mb-2 p-2 bg-slate-950 rounded-lg flex items-center justify-between border border-indigo-500/50">
+            <div class="flex items-center gap-2">
+              <img id="pending-image-preview" src="" class="h-12 rounded" />
+              <span class="text-xs text-indigo-400">Изображение готово к отправке</span>
+            </div>
+            <button type="button" onclick="clearPendingImage()" class="text-xs text-red-400 cursor-pointer px-2">Убрать</button>
+          </div>
+          <div class="flex items-end gap-2">
+            <div id="editor" contenteditable="true" data-placeholder="Напишите сообщение... (Enter — отправить)" class="flex-1 text-sm text-slate-100 px-2 py-1"></div>
+            <button type="button" onclick="sendMessage()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg cursor-pointer transition shrink-0">Отправить</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <main id="admin-view" class="hidden flex-1 flex flex-col min-h-0 bg-slate-900 overflow-y-auto p-6">
+      <div class="max-w-2xl w-full space-y-6">
+        <div>
+          <h2 class="text-xl font-bold text-white">Управление пользователями</h2>
+          <p class="text-xs text-slate-400 mt-1">Создание аккаунтов, смена паролей и удаление сотрудников</p>
+        </div>
+        <form id="create-user-form" class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex items-end gap-3">
+          <div class="flex-1">
+            <label class="text-xs text-slate-400">Логин</label>
+            <input id="new-user-name" type="text" required placeholder="ivanov" class="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white mt-1" />
+          </div>
+          <div class="flex-1">
+            <label class="text-xs text-slate-400">Пароль</label>
+            <input id="new-user-pass" type="password" required placeholder="••••••" class="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white mt-1" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400">Роль</label>
+            <select id="new-user-role" class="px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-white mt-1">
+              <option value="user">user</option>
+              <option value="admin">admin</option>
+            </select>
+          </div>
+          <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg cursor-pointer">Добавить</button>
+        </form>
+        <div id="users-list" class="space-y-2"></div>
+      </div>
+    </main>
+  </div>
+  <script src="app.js"></script>
 </body>
 </html>
