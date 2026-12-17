@@ -1,4 +1,4 @@
-name: CI Tests
+﻿name: CI Tests
 on: [push, pull_request]
 jobs:
   test:
@@ -12,5 +12,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install fastapi uvicorn sqlalchemy psycopg[binary] PyJWT websockets httpx pytest
+      - run: pip install fastapi uvicorn sqlalchemy psycopg[binary] PyJWT "passlib[bcrypt]" "bcrypt==4.0.1" python-multipart websockets httpx pytest
       - run: DATABASE_URL=sqlite:///./test.db pytest backend
