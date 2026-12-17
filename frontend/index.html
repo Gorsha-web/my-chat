@@ -79,7 +79,7 @@
             <button type="button" onclick="insertLink()" title="Ссылка" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer">🔗</button>
             <button type="button" onclick="document.getElementById('file-picker').click()" title="Прикрепить картинку" class="p-1.5 text-slate-300 hover:bg-slate-800 rounded cursor-pointer">📎</button>
             <input id="file-picker" type="file" accept="image/*" class="hidden" onchange="uploadSelectedFile(this.files[0])" />
-            <span class="text-xs text-slate-400 ml-2">Вставка скриншотов: Ctrl+V</span>
+            <div class="inline-flex items-center gap-0.5 ml-2 pl-2 border-l border-slate-800"><button type="button" onclick="insertEmoji('😀')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">😀</button><button type="button" onclick="insertEmoji('😂')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">😂</button><button type="button" onclick="insertEmoji('👍')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">👍</button><button type="button" onclick="insertEmoji('❤️')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">❤️</button><button type="button" onclick="insertEmoji('🔥')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">🔥</button><button type="button" onclick="insertEmoji('🎉')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">🎉</button><button type="button" onclick="insertEmoji('🤔')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">🤔</button><button type="button" onclick="insertEmoji('👌')" class="p-1 hover:bg-slate-800 rounded cursor-pointer text-sm">👌</button></div><span class="text-xs text-slate-400 ml-2">Ctrl+V: фото</span>
           </div>
           <div id="pending-image-box" class="hidden mb-2 p-2 bg-slate-950 rounded-lg flex items-center justify-between border border-indigo-500/50">
             <div class="flex items-center gap-2">
@@ -108,9 +108,10 @@
       </div>
     </main>
   </div>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
+
 
 
 

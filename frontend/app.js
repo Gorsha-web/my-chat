@@ -45,7 +45,7 @@ document.getElementById('login-form').onsubmit = async (e) => {
     token = d.access_token; localStorage.setItem('chat_token', token); initApp();
   } catch (x) { err.textContent = x.message; err.classList.remove('hidden'); }
 };
-function logout() { localStorage.removeItem('chat_token'); token = ''; if (ws) ws.close(); document.getElementById('app-screen').classList.add('hidden'); document.getElementById('login-screen').classList.remove('hidden'); }
+function logout() { localStorage.removeItem('chat_token'); token = ''; currentUser = null; currentRoomId = null; if (ws) { ws.close(); ws = null; } document.getElementById('messages-box').innerHTML = ''; document.getElementById('app-screen').classList.add('hidden'); document.getElementById('login-screen').classList.remove('hidden'); }
 async function initApp() {
   const p = parseJwt(token); if (!p) return logout();
   currentUser = { username: p.sub, role: p.role || 'user' };
@@ -173,6 +173,7 @@ function filterMessages() {
   const q = document.getElementById('search-input').value.trim().toLowerCase();
   document.querySelectorAll('.msg-row').forEach(el => { el.classList.toggle('hidden', q && !el.textContent.toLowerCase().includes(q)); });
 }
+function insertEmoji(e) { const ed = document.getElementById('editor'); ed.focus(); document.execCommand('insertText', false, e); }
 function formatDoc(c) { document.execCommand(c, false, null); document.getElementById('editor').focus(); }
 function insertCode() { const c = window.getSelection().toString() || prompt('Код:'); if (c) document.execCommand('insertHTML', false, '<code>' + c.replace(/</g, '&lt;') + '</code>&nbsp;'); }
 function insertLink() { const u = prompt('Ссылка:'); if (u) document.execCommand('insertHTML', false, '<a href="' + u + '" target="_blank">' + (window.getSelection().toString() || u) + '</a>&nbsp;'); }
