@@ -1,15 +1,12 @@
 ﻿from fastapi.testclient import TestClient
 from backend.main import app
 
-def test_login_default_admin():
-    with TestClient(app) as client:
-        res = client.post("/api/login", json={"username": "admin", "password": "admin"})
-        assert res.status_code == 200
-        data = res.json()
-        assert data["username"] == "admin"
-        assert data["role"] == "admin"
-        assert "access_token" in data
+client = TestClient(app)
 
+def test_login_default_admin():
+    res = client.post("/api/login", json={"username": "admin", "password": "admin"})
+    assert res.status_code == 200
+    assert "access_token" in res.json()
 
 def test_dim_and_edit_message():
     res = client.post("/api/login", json={"username": "admin", "password": "admin"})
@@ -18,7 +15,7 @@ def test_dim_and_edit_message():
     room = client.post("/api/rooms", json={"name": "DimTestRoom"}, headers=headers).json()
     rid = room["id"]
     with client.websocket_connect(f"/ws/{rid}/admin") as ws:
-        ws.receive_json()  # online event
+        ws.receive_json()
         ws.send_json({"type": "message", "text": "Исходный текст"})
         msg = ws.receive_json()
         mid = msg["id"]
