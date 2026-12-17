@@ -1,5 +1,15 @@
-﻿from fastapi.testclient import TestClient
+﻿import os
+from fastapi.testclient import TestClient
+from backend.database import Base, engine, SessionLocal
 from backend.main import app
+from backend import models, auth
+
+Base.metadata.create_all(bind=engine)
+db = SessionLocal()
+if not db.query(models.User).filter(models.User.username == "admin").first():
+    db.add(models.User(username="admin", hashed_password=auth.get_password_hash("admin"), role="admin"))
+    db.commit()
+db.close()
 
 client = TestClient(app)
 
@@ -26,7 +36,6 @@ def test_dim_and_edit_message():
         dimmed = ws.receive_json()
         assert dimmed["type"] == "dim" and dimmed["is_dimmed"] is True
     client.delete(f"/api/rooms/{rid}", headers=headers)
-
 
 def test_cannot_edit_or_dim_foreign_message():
     res = client.post("/api/login", json={"username": "admin", "password": "admin"})
