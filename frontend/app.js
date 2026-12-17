@@ -112,7 +112,17 @@ function connectWs(id) {
       if (badge) { badge.classList.remove('hidden'); if (data.old_text) badge.title = 'Было: ' + data.old_text; }
       return;
     }
-    if (data.type === 'hide') { const row = document.getElementById('msg-row-' + data.msg_id), el = document.getElementById('msg-text-' + data.msg_id); if (row) { row.classList.add('msg-dimmed'); row.querySelectorAll('img').forEach(im => im.remove()); } if (el) el.innerHTML = data.text; return; }
+    if (data.type === 'error') { alert(data.detail || 'Действие запрещено'); return; }
+    if (data.type === 'hide') {
+      const row = document.getElementById('msg-row-' + data.msg_id), el = document.getElementById('msg-text-' + data.msg_id), dimBadge = document.getElementById('msg-dimmed-' + data.msg_id), editBadge = document.getElementById('msg-edited-' + data.msg_id);
+      if (row) { row.classList.add('msg-dimmed'); row.querySelectorAll('img').forEach(im => im.remove()); row.querySelectorAll('.author-msg-btn').forEach(b => b.remove()); }
+      if (el) el.innerHTML = data.text;
+      if (editBadge) editBadge.classList.add('hidden');
+      if (dimBadge) { dimBadge.textContent = '(скрыто модератором)'; dimBadge.classList.remove('hidden'); }
+      const cached = roomMessagesCache.find(x => x.id === data.msg_id);
+      if (cached) { cached.text = data.text; cached.image_url = null; cached.old_text = null; cached.is_edited = false; cached.is_dimmed = true; cached.is_moderated = true; }
+      return;
+    }
     if (data.type === 'dim') {
       const row = document.getElementById('msg-row-' + data.msg_id);
       const badge = document.getElementById('msg-dimmed-' + data.msg_id);
@@ -177,7 +187,7 @@ function exportHistory() {
   roomMessagesCache.forEach(m => {
     const tmp = document.createElement('div'); tmp.innerHTML = m.text || '';
     const cleanText = tmp.innerText.trim() || (m.image_url ? '[Изображение]' : '');
-    const flags = (m.is_edited ? ' [изменено]' : '') + (m.is_dimmed ? ' [отозвано]' : '');
+    const flags = m.is_moderated ? ' [скрыто модератором]' : ((m.is_edited ? ' [изменено]' : '') + (m.is_dimmed ? ' [отозвано]' : ''));
     if (m.reply_to_user) lines.push('  > В ответ ' + m.reply_to_user + ': ' + (m.reply_to_text || ''));
     lines.push('[' + (m.time || '--:--') + '] ' + m.user + flags + ': ' + cleanText);
   });
@@ -195,11 +205,11 @@ function appendMessage(m) {
   const img = m.image_url ? '<img src="' + m.image_url + '" onclick="openLightbox(this.src)" />' : '';
   const actions = m.id ? '<span class="msg-actions inline-flex items-center gap-1 ml-1">' +
     '<button type="button" onclick="setReply(' + m.id + ', \'' + m.user.replace(/'/g, "\\'") + '\')" title="Ответить на сообщение" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">↩️</button>' +
-    (me ? '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">✏️</button>' +
-    '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button>' : '') +
+    ((me && !m.is_moderated) ? '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="author-msg-btn text-xs text-slate-400 hover:text-white cursor-pointer px-1">✏️</button>' +
+    '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="author-msg-btn text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button>' : '') +
     ((currentUser.role === 'admin' || currentUser.role === 'moderator') ? '<button type="button" onclick="hideMsg(' + m.id + ')" title="Скрыть содержание (Модерация)" class="text-xs text-amber-400 hover:text-amber-300 cursor-pointer px-1">🚫</button>' : '') + '</span>' : '';
   const badges = '<span id="msg-edited-' + m.id + '" class="' + (m.is_edited ? '' : 'hidden ') + 'text-xs text-slate-400 cursor-help">(изменено)</span>' +
-    '<span id="msg-dimmed-' + m.id + '" class="' + (m.is_dimmed ? '' : 'hidden ') + 'text-xs text-slate-400">(отозвано)</span>';
+    '<span id="msg-dimmed-' + m.id + '" class="' + (m.is_dimmed ? '' : 'hidden ') + 'text-xs text-slate-400">' + (m.is_moderated ? '(скрыто модератором)' : '(отозвано)') + '</span>';
   const reacts = m.id ? '<div id="reacts-' + m.id + '" class="flex items-center gap-1 mt-1">' +
     ['👍', '❤️', '🔥', '😂'].map(em => '<button type="button" data-em="' + em + '" onclick="sendReaction(' + m.id + ', \'' + em + '\')" class="react-btn">' + em + '</button>').join('') + '</div>' : '';
   item.innerHTML = av + '<div class="flex flex-col ' + (me ? 'items-end' : 'items-start') + '"><div class="flex items-center gap-2 mb-1 px-1"><span class="text-xs font-semibold ' + (me ? 'text-indigo-400' : 'text-slate-300') + '">' + m.user + '</span><span class="text-xs text-slate-400">' + (m.time || '') + '</span>' + badges + actions + '</div>' +

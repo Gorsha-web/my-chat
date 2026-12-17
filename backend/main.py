@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from contextlib import asynccontextmanager
 from .database import engine, Base, get_db, SessionLocal
 from . import models, auth
@@ -13,6 +14,8 @@ os.makedirs("backend/uploads", exist_ok=True)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_moderated BOOLEAN DEFAULT FALSE"))
     db = SessionLocal()
     try:
         if not db.query(models.User).filter(models.User.username == "admin").first():
@@ -121,7 +124,7 @@ def delete_room(room_id: int, db: Session = Depends(get_db), _: models.User = De
 @app.get("/api/rooms/{room_id}/messages")
 def get_messages(room_id: int, db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_user)):
     msgs = db.query(models.Message).filter(models.Message.room_id == room_id).order_by(models.Message.id.asc()).all()
-    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_edited": bool(m.is_edited), "old_text": m.old_content, "reply_to_user": m.reply_to_user, "reply_to_text": m.reply_to_text} for m in msgs]
+    return [{"id": m.id, "user": m.username, "text": m.content, "image_url": m.image_url, "time": m.created_at.strftime("%H:%M"), "is_dimmed": bool(m.is_dimmed), "is_moderated": bool(m.is_moderated), "is_edited": bool(m.is_edited), "old_text": m.old_content, "reply_to_user": m.reply_to_user, "reply_to_text": m.reply_to_text} for m in msgs]
 
 @app.post("/api/upload")
 async def upload_image(file: UploadFile = File(...), _: models.User = Depends(auth.get_current_user)):
@@ -174,7 +177,9 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str):
                 db = SessionLocal()
                 try:
                     msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id"), models.Message.username == username).first()
-                    if msg:
+                    if msg and getattr(msg, "is_moderated", False):
+                        await websocket.send_text(json.dumps({"type": "error", "detail": "Сообщение скрыто модератором"}))
+                    elif msg:
                         if not msg.old_content: msg.old_content = msg.content
                         msg.content = payload.get("text", msg.content)
                         msg.is_edited = True
@@ -192,9 +197,12 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str):
                         if msg:
                             msg.content = "🚫 <i>Сообщение скрыто администрацией за нарушение правил</i>"
                             msg.image_url = None
+                            msg.old_content = None
+                            msg.is_edited = False
                             msg.is_dimmed = True
+                            msg.is_moderated = True
                             db.commit()
-                            await manager.broadcast(room_id, json.dumps({"type": "hide", "msg_id": msg.id, "text": msg.content}))
+                            await manager.broadcast(room_id, json.dumps({"type": "hide", "msg_id": msg.id, "text": msg.content, "is_moderated": True}))
                 finally:
                     db.close()
                 continue
@@ -202,7 +210,9 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str):
                 db = SessionLocal()
                 try:
                     msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id"), models.Message.username == username).first()
-                    if msg:
+                    if msg and getattr(msg, "is_moderated", False):
+                        await websocket.send_text(json.dumps({"type": "error", "detail": "Сообщение скрыто модератором"}))
+                    elif msg:
                         msg.is_dimmed = not bool(msg.is_dimmed)
                         db.commit()
                         await manager.broadcast(room_id, json.dumps({"type": "dim", "msg_id": msg.id, "is_dimmed": msg.is_dimmed}))

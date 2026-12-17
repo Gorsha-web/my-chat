@@ -90,3 +90,36 @@ def test_reply_and_moderator_permissions():
     mod_id = [u["id"] for u in client.get("/api/users", headers=admin_headers).json() if u["username"] == "mod_user"][0]
     client.delete(f"/api/users/{mod_id}", headers=admin_headers)
     client.delete(f"/api/rooms/{rid}", headers=admin_headers)
+
+def test_cannot_bypass_moderation_stub():
+    admin_res = client.post("/api/login", json={"username": "admin", "password": "admin"})
+    headers = {"Authorization": f"Bearer {admin_res.json()['access_token']}"}
+    room = client.post("/api/rooms", json={"name": "ModBypassRoom"}, headers=headers).json()
+    rid = room["id"]
+
+    with client.websocket_connect(f"/ws/{rid}/bad_user") as ws_user:
+        ws_user.receive_json()
+        ws_user.send_json({"type": "message", "text": "Нарушение 1"})
+        mid = ws_user.receive_json()["id"]
+        ws_user.send_json({"type": "edit", "msg_id": mid, "text": "Нарушение 2"})
+        ws_user.receive_json()
+
+    with client.websocket_connect(f"/ws/{rid}/admin") as ws_admin:
+        ws_admin.receive_json()
+        ws_admin.send_json({"type": "hide", "msg_id": mid})
+        hidden = ws_admin.receive_json()
+        assert hidden["type"] == "hide" and hidden["is_moderated"] is True
+
+    with client.websocket_connect(f"/ws/{rid}/bad_user") as ws_user:
+        ws_user.receive_json()
+        ws_user.send_json({"type": "edit", "msg_id": mid, "text": "Обход заглушки"})
+        assert ws_user.receive_json()["type"] == "error"
+        ws_user.send_json({"type": "dim", "msg_id": mid})
+        assert ws_user.receive_json()["type"] == "error"
+
+    msgs = client.get(f"/api/rooms/{rid}/messages", headers=headers).json()
+    assert len(msgs) == 1
+    assert "Сообщение скрыто администрацией" in msgs[0]["text"]
+    assert msgs[0]["old_text"] is None
+    assert msgs[0]["is_moderated"] is True
+    client.delete(f"/api/rooms/{rid}", headers=headers)
