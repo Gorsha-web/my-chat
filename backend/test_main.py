@@ -50,7 +50,7 @@ def test_dim_edit_xss_and_reactions():
 def test_cannot_spoof_ws_or_edit_foreign():
     admin_tok = get_tok("admin", "admin")
     headers = {"Authorization": f"Bearer {admin_tok}"}
-    bad_tok = get_tok("intruder", "123", "user", headers)
+    bad_tok = get_tok("intruder", "1234", "user", headers)
     room = client.post("/api/rooms", json={"name": "SecRoom"}, headers=headers).json()
     rid = room["id"]
     with client.websocket_connect(f"/ws/{rid}/admin?token={admin_tok}") as ws_admin:
@@ -70,7 +70,7 @@ def test_cannot_spoof_ws_or_edit_foreign():
 def test_cannot_bypass_moderation_stub():
     admin_tok = get_tok("admin", "admin")
     headers = {"Authorization": f"Bearer {admin_tok}"}
-    bad_tok = get_tok("bad_user", "123", "user", headers)
+    bad_tok = get_tok("bad_user", "1234", "user", headers)
     room = client.post("/api/rooms", json={"name": "ModBypassRoom"}, headers=headers).json()
     rid = room["id"]
     with client.websocket_connect(f"/ws/{rid}/bad_user?token={bad_tok}") as ws_u:
@@ -102,10 +102,10 @@ def test_upload_validation():
 def test_pin_and_moderator_restrictions():
     admin_tok = get_tok("admin", "admin")
     ah = {"Authorization": f"Bearer {admin_tok}"}
-    mod_tok = get_tok("mod_sec", "123", "moderator", ah)
+    mod_tok = get_tok("mod_sec", "1234", "moderator", ah)
     mh = {"Authorization": f"Bearer {mod_tok}"}
 
-    assert client.post("/api/users", json={"username": "evil_adm", "password": "123", "role": "admin"}, headers=mh).status_code == 403
+    assert client.post("/api/users", json={"username": "evil_adm", "password": "1234", "role": "admin"}, headers=mh).status_code == 403
     admin_id = [u["id"] for u in client.get("/api/users", headers=ah).json() if u["username"] == "admin"][0]
     assert client.put(f"/api/users/{admin_id}/password", json={"password": "hack"}, headers=mh).status_code == 403
 
@@ -129,7 +129,7 @@ def test_pin_and_moderator_restrictions():
 
 def test_directory_and_online_status():
     ah = {"Authorization": f"Bearer {get_tok('admin', 'admin')}"}
-    utok = get_tok("dir_user", "123", "user", ah)
+    utok = get_tok("dir_user", "1234", "user", ah)
     uh = {"Authorization": f"Bearer {utok}"}
     res = client.get("/api/directory", headers=uh)
     assert res.status_code == 200
@@ -138,3 +138,13 @@ def test_directory_and_online_status():
     assert me["role"] == "user" and me["last_seen"] is not None
     uid = me["id"]
     client.delete(f"/api/users/{uid}", headers=ah)
+
+
+def test_brute_force_and_password_validation():
+    ah = {"Authorization": f"Bearer {get_tok('admin', 'admin')}"}
+    assert client.post("/api/users", json={"username": "short_u", "password": "12", "role": "user"}, headers=ah).status_code == 400
+    for _ in range(5):
+        r = client.post("/api/login", json={"username": "brute_target", "password": "wrong"})
+        assert r.status_code == 401
+    blocked = client.post("/api/login", json={"username": "brute_target", "password": "wrong"})
+    assert blocked.status_code == 429

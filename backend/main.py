@@ -1,3 +1,5 @@
+import time
+from fastapi import Request
 from datetime import datetime, timezone
 import os, uuid, json, html
 from html.parser import HTMLParser
@@ -62,11 +64,27 @@ class PasswordChange(BaseModel):
 class RoomCreate(BaseModel):
     name: str
 
+LOGIN_ATTEMPTS: dict[str, list[float]] = {}
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_WINDOW_SEC = 60
+
+def check_rate_limit(key: str):
+    now = time.time()
+    recent = [t for t in LOGIN_ATTEMPTS.get(key, []) if now - t < LOGIN_WINDOW_SEC]
+    LOGIN_ATTEMPTS[key] = recent
+    if len(recent) >= MAX_LOGIN_ATTEMPTS:
+        raise HTTPException(status_code=429, detail="Слишком много попыток входа. Повторите через 1 минуту")
+
 @app.post("/api/login")
-def login(data: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.username == data.username).first()
+def login(data: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    ip = request.client.host if request.client else "unknown"
+    rl_key = f"{ip}:{data.username.strip()}"
+    check_rate_limit(rl_key)
+    user = db.query(models.User).filter(models.User.username == data.username.strip()).first()
     if not user or not auth.verify_password(data.password, user.hashed_password):
+        LOGIN_ATTEMPTS.setdefault(rl_key, []).append(time.time())
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+    LOGIN_ATTEMPTS.pop(rl_key, None)
     user.last_seen = datetime.now(timezone.utc)
     db.commit()
     token = auth.create_access_token({"sub": user.username, "role": user.role})
@@ -84,9 +102,15 @@ def list_users(db: Session = Depends(get_db), _: models.User = Depends(auth.get_
 
 @app.post("/api/users")
 def create_user(data: UserCreate, db: Session = Depends(get_db), staff: models.User = Depends(auth.get_current_staff)):
+    uname = data.username.strip()
+    if len(uname) < 2:
+        raise HTTPException(status_code=400, detail="Логин должен содержать минимум 2 символа")
+    if len(data.password or "") < 4:
+        raise HTTPException(status_code=400, detail="Пароль должен содержать минимум 4 символа")
+    data.username = uname
     if staff.role != "admin" and data.role != "user":
         raise HTTPException(status_code=403, detail="Модератор может создавать только обычных пользователей (user)")
-    if db.query(models.User).filter(models.User.username == data.username).first():
+    if db.query(models.User).filter(models.User.username == uname).first():
         raise HTTPException(status_code=400, detail="Пользователь уже существует")
     user = models.User(username=data.username, hashed_password=auth.get_password_hash(data.password), role=data.role)
     db.add(user)
@@ -100,6 +124,8 @@ def change_password(user_id: int, data: PasswordChange, db: Session = Depends(ge
         raise HTTPException(status_code=404, detail="Пользователь не найден")
     if staff.role != "admin" and user.role != "user":
         raise HTTPException(status_code=403, detail="Модератор может менять пароль только обычным пользователям")
+    if len(data.password or "") < 4:
+        raise HTTPException(status_code=400, detail="Пароль должен содержать минимум 4 символа")
     user.hashed_password = auth.get_password_hash(data.password)
     db.commit()
     return {"status": "ok"}

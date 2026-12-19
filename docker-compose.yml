@@ -9,6 +9,11 @@
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chat_user -d chat_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   chat:
     build: .
@@ -16,7 +21,8 @@
     volumes:
       - ./backend:/app/backend
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgresql://chat_user:chat_password@db:5432/chat_db
     ports:
