@@ -298,6 +298,7 @@ function sendMessage() {
 }
 async function loadUsers() {
   const isStaff = currentUser.role === 'admin' || currentUser.role === 'moderator';
+  const bb = document.getElementById('backup-btn'); if (bb) bb.classList.toggle('hidden', currentUser.role !== 'admin');
   const roleSel = document.getElementById('new-user-role');
   if (roleSel && currentUser.role !== 'admin') roleSel.innerHTML = '<option value="user">user (Пользователь)</option>';
   const users = await api('/api/directory'), list = document.getElementById('users-list'); list.innerHTML = '';
@@ -328,3 +329,5 @@ if (token) initApp();
 
 
 
+
+async function downloadBackup() { try { const data = await api('/api/admin/backup'); const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mychat_backup_' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); URL.revokeObjectURL(a.href); } catch (e) { alert(e.message); } }

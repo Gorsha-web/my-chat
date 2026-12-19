@@ -184,3 +184,14 @@ def test_ws_rate_limit():
         ws.send_json({"type": "message", "text": "msg 4"})
         err = ws.receive_json()
         assert err["type"] == "error"
+
+
+def test_admin_backup_security():
+    admin_tok = get_tok("admin", "admin")
+    u_tok = get_tok("backup_u", "pass1234", admin_headers={"Authorization": f"Bearer {admin_tok}"})
+    assert client.get("/api/admin/backup", headers={"Authorization": f"Bearer {u_tok}"}).status_code == 403
+    res = client.get("/api/admin/backup", headers={"Authorization": f"Bearer {admin_tok}"})
+    assert res.status_code == 200
+    body = res.json()
+    assert "users" in body and "rooms" in body and "messages" in body
+    assert all("hashed_password" not in u and "password" not in u for u in body["users"])

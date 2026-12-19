@@ -90,6 +90,14 @@ def login(data: LoginRequest, request: Request, db: Session = Depends(get_db)):
     token = auth.create_access_token({"sub": user.username, "role": user.role})
     return {"access_token": token, "username": user.username, "role": user.role}
 
+@app.get("/api/admin/backup")
+def download_backup(db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_admin)):
+    users = [{"id": u.id, "username": u.username, "role": u.role, "last_seen": u.last_seen.isoformat() if u.last_seen else None} for u in db.query(models.User).all()]
+    rooms = [{"id": r.id, "name": r.name} for r in db.query(models.Room).all()]
+    msgs = [{"id": m.id, "room_id": m.room_id, "username": m.username, "content": m.content, "image_url": m.image_url, "is_dimmed": bool(m.is_dimmed), "is_moderated": bool(m.is_moderated), "is_pinned": bool(getattr(m, "is_pinned", False)), "created_at": m.created_at.isoformat() if m.created_at else None} for m in db.query(models.Message).all()]
+    reacts = [{"id": rc.id, "message_id": rc.message_id, "username": rc.username, "emoji": rc.emoji} for rc in db.query(models.Reaction).all()]
+    return {"exported_at": datetime.now(timezone.utc).isoformat(), "users": users, "rooms": rooms, "messages": msgs, "reactions": reacts}
+
 @app.get("/api/directory")
 def get_directory(db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_user)):
     online_users = {u for conns in manager.rooms.values() for _, u in conns}
