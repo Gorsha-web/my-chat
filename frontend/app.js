@@ -330,4 +330,26 @@ if (token) initApp();
 
 
 
-async function downloadBackup() { try { const data = await api('/api/admin/backup'); const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mychat_backup_' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); URL.revokeObjectURL(a.href); } catch (e) { alert(e.message); } }
+async function downloadBackup() {
+  const btn = document.getElementById('backup-btn');
+  if (btn) { btn.disabled = true; btn.textContent = ' Выгрузка...'; }
+  try {
+    const data = await api('/api/admin/backup');
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'mychat_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
+    if (btn) {
+      btn.textContent = ' Скачано (' + (data.messages || []).length + ' сообщ.)';
+      btn.classList.add('text-emerald-400', 'border-emerald-500/50');
+      setTimeout(() => { btn.textContent = ' Резервная копия БД'; btn.classList.remove('text-emerald-400', 'border-emerald-500/50'); btn.disabled = false; }, 3500);
+    }
+  } catch (e) {
+    if (btn) { btn.textContent = ' Резервная копия БД'; btn.disabled = false; }
+    alert('Ошибка выгрузки: ' + e.message);
+  }
+}
