@@ -3,6 +3,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && un
 ﻿let token = localStorage.getItem('chat_token') || '', currentUser = null, currentRoomId = null, currentRoomName = '', ws = null, pendingImageUrl = null, pendingReply = null, roomMessagesCache = [];
 let soundEnabled = true, typingUsers = {}, typingTimers = {}, lastTypingSent = 0, reactionsState = {};
 
+function formatMentions(htmlStr) {
+  if (!htmlStr) return '';
+  return htmlStr.replace(/(^|[\s>])@([a-zA-Z0-9_.-]{2,32})/g, '$1<span class="px-1 rounded bg-amber-400/25 text-amber-200 font-semibold">@$2</span>');
+}
+function saveDraft(roomId, html) {
+  if (!roomId) return;
+  const clean = (html || '').replace(/<br\s*\/?>/gi, '').trim();
+  if (clean) localStorage.setItem('draft_room_' + roomId, html);
+  else localStorage.removeItem('draft_room_' + roomId);
+}
+function loadDraft(roomId) {
+  return roomId ? (localStorage.getItem('draft_room_' + roomId) || '') : '';
+}
 function parseJwt(t) { try { return JSON.parse(atob(t.split('.')[1])); } catch (e) { return null; } }
 function getAvatarColor(name) {
   const n = (name || '').toLowerCase();
@@ -82,7 +95,7 @@ async function selectRoom(id, name) {
   document.getElementById('search-input').value = '';
   await loadRooms();
   const msgs = await api('/api/rooms/' + id + '/messages'), box = document.getElementById('messages-box'); box.innerHTML = ''; roomMessagesCache = []; renderPinnedBar(null);
-  msgs.forEach(appendMessage); box.scrollTop = box.scrollHeight; connectWs(id);
+  msgs.forEach(appendMessage); box.scrollTop = box.scrollHeight; document.getElementById('editor').innerHTML = loadDraft(id); connectWs(id);
 }
 function renderTyping() {
   const bar = document.getElementById('typing-bar'), names = Object.keys(typingUsers);
@@ -111,7 +124,7 @@ function connectWs(id) {
     if (data.type === 'edit') {
       const el = document.getElementById('msg-text-' + data.msg_id);
       const badge = document.getElementById('msg-edited-' + data.msg_id);
-      if (el) el.innerHTML = data.text;
+      if (el) el.innerHTML = formatMentions(data.text);
       if (badge) { badge.classList.remove('hidden'); if (data.old_text) badge.title = 'Было: ' + data.old_text; }
       return;
     }
@@ -135,7 +148,7 @@ function connectWs(id) {
       return;
     }
     delete typingUsers[data.user]; renderTyping();
-    if (data.user !== currentUser.username) { playPing(); if (document.hidden) { unreadCount++; document.title = '(' + unreadCount + ') MyChat'; } }
+    if (data.user !== currentUser.username) { const mentioned = (data.text || '').toLowerCase().includes('@' + currentUser.username.toLowerCase()); playPing(); if (mentioned) setTimeout(playPing, 160); if (document.hidden) { unreadCount++; document.title = (mentioned ? '[@] ' : '') + '(' + unreadCount + ') MyChat'; } }
     const b = document.getElementById('messages-box');
     const nearBottom = (b.scrollHeight - b.scrollTop - b.clientHeight) < 140;
     appendMessage(data);
@@ -237,7 +250,7 @@ function appendMessage(m) {
   const reacts = m.id ? '<div id="reacts-' + m.id + '" class="flex items-center gap-1 mt-1">' +
     ['👍', '❤️', '🔥', '😂'].map(em => '<button type="button" data-em="' + em + '" onclick="sendReaction(' + m.id + ', \'' + em + '\')" class="react-btn">' + em + '</button>').join('') + '</div>' : '';
   item.innerHTML = av + '<div class="flex flex-col ' + (me ? 'items-end' : 'items-start') + '"><div class="flex items-center gap-2 mb-1 px-1"><span class="text-xs font-semibold ' + (me ? 'text-indigo-400' : 'text-slate-300') + '">' + m.user + '</span><span class="text-xs text-slate-400">' + (m.time || '') + '</span>' + badges + actions + '</div>' +
-    '<div class="msg-content px-3 py-2 rounded-xl text-sm max-w-2xl ' + (me ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-100 border border-slate-700') + '">' + (m.reply_to_user ? '<div class="reply-quote"><div class="font-semibold text-indigo-300">' + m.reply_to_user + '</div><div class="truncate opacity-80">' + (m.reply_to_text || '') + '</div></div>' : '') + '<div id="msg-text-' + m.id + '">' + (m.text || '') + '</div>' + img + '</div>' + reacts + '</div>';
+    '<div class="msg-content px-3 py-2 rounded-xl text-sm max-w-2xl ' + (me ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-100 border border-slate-700') + '">' + (m.reply_to_user ? '<div class="reply-quote"><div class="font-semibold text-indigo-300">' + m.reply_to_user + '</div><div class="truncate opacity-80">' + (m.reply_to_text || '') + '</div></div>' : '') + '<div id="msg-text-' + m.id + '">' + formatMentions(m.text || '') + '</div>' + img + '</div>' + reacts + '</div>';
   box.appendChild(item);
   if (m.is_pinned && !m.is_moderated) renderPinnedBar({ id: m.id, user: m.user, text: m.text });
   if (m.id && m.reactions) {
@@ -272,6 +285,7 @@ document.getElementById('editor').onpaste = async (e) => {
 };
 function clearPendingImage() { pendingImageUrl = null; document.getElementById('pending-image-box').classList.add('hidden'); document.getElementById('file-picker').value = ''; }
 document.getElementById('editor').oninput = () => {
+  saveDraft(currentRoomId, document.getElementById('editor').innerHTML);
   const now = Date.now();
   if (ws && ws.readyState === WebSocket.OPEN && now - lastTypingSent > 1200) { ws.send(JSON.stringify({ type: 'typing' })); lastTypingSent = now; }
 };
@@ -280,7 +294,7 @@ function sendMessage() {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   const ed = document.getElementById('editor'), html = ed.innerHTML.trim();
   if (!html && !pendingImageUrl) return;
-  ws.send(JSON.stringify({ type: 'message', text: html, image_url: pendingImageUrl, reply_to_user: pendingReply ? pendingReply.user : null, reply_to_text: pendingReply ? pendingReply.text : null })); ed.innerHTML = ''; clearPendingImage(); clearReply();
+  ws.send(JSON.stringify({ type: 'message', text: html, image_url: pendingImageUrl, reply_to_user: pendingReply ? pendingReply.user : null, reply_to_text: pendingReply ? pendingReply.text : null })); ed.innerHTML = ''; saveDraft(currentRoomId, ''); clearPendingImage(); clearReply();
 }
 async function loadUsers() {
   const isStaff = currentUser.role === 'admin' || currentUser.role === 'moderator';
