@@ -27,7 +27,7 @@
 - Серверная очистка HTML (`sanitize_html`) от XSS-инъекций и строгая проверка загружаемых изображений.
 
 ## Запуск и тесты
-1. Запуск всего проекта через Docker: `docker compose up -d` (веб-интерфейс откроется на `http://localhost:3000`).
+1. Запуск всего проекта через Docker (с проверкой готовности БД `healthcheck`): `docker compose up -d` (веб-интерфейс откроется на `http://localhost:3000`).
 2. Локальный запуск тестов:
    - Бэкенд: `py -m pytest -v backend`
    - Фронтенд: `npx --prefix frontend vitest run`
