@@ -65,6 +65,7 @@ document.getElementById('login-form').onsubmit = async (e) => {
 };
 function logout() { localStorage.removeItem('chat_token'); token = ''; currentUser = null; currentRoomId = null; if (ws) { ws.close(); ws = null; } document.getElementById('messages-box').innerHTML = ''; document.getElementById('app-screen').classList.add('hidden'); document.getElementById('login-screen').classList.remove('hidden'); }
 async function initApp() {
+  setTimeout(() => { const bb = document.getElementById('backup-btn'); if (bb && currentUser) bb.style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none'; }, 100);
   const p = parseJwt(token); if (!p) return logout();
   currentUser = { username: p.sub, role: p.role || 'user' };
   document.getElementById('login-screen').classList.add('hidden'); document.getElementById('app-screen').classList.remove('hidden');
@@ -298,7 +299,7 @@ function sendMessage() {
 }
 async function loadUsers() {
   const isStaff = currentUser.role === 'admin' || currentUser.role === 'moderator';
-  const bb = document.getElementById('backup-btn'); if (bb) bb.classList.toggle('hidden', currentUser.role !== 'admin');
+  const bb = document.getElementById('backup-btn'); if (bb) { bb.classList.remove('hidden'); bb.style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none'; }
   const roleSel = document.getElementById('new-user-role');
   if (roleSel && currentUser.role !== 'admin') roleSel.innerHTML = '<option value="user">user (Пользователь)</option>';
   const users = await api('/api/directory'), list = document.getElementById('users-list'); list.innerHTML = '';
@@ -343,6 +344,7 @@ async function downloadBackup() {
     a.click();
     a.remove();
     URL.revokeObjectURL(a.href);
+    const t = document.createElement('div'); t.className = 'fixed bottom-5 right-5 z-50 bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium'; t.textContent = ' Резервная копия БД скачана в папку Загрузки (' + (data.messages || []).length + ' сообщ.)'; document.body.appendChild(t); setTimeout(() => t.remove(), 4000);
     if (btn) {
       btn.textContent = ' Скачано (' + (data.messages || []).length + ' сообщ.)';
       btn.classList.add('text-emerald-400', 'border-emerald-500/50');
