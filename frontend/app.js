@@ -294,7 +294,7 @@ async function loadUsers() {
       ? '<span class="text-xs text-emerald-400 font-medium"> В сети</span>'
       : '<span class="text-xs text-slate-400">' + (u.last_seen ? 'Был(а): ' + u.last_seen : 'Ещё не заходил(а)') + '</span>';
     const r = document.createElement('div'); r.className = 'bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 flex items-center justify-between gap-3';
-    r.innerHTML = '<div class="flex items-center gap-3 min-w-0"><div class="avatar" style="background:' + avatarColor(u.username, u.role) + '">' + u.username.slice(0, 2) + '</div><div><div class="font-medium text-sm text-white">' + u.username + ' <span class="text-xs text-slate-400 font-normal">(' + (roleLabels[u.role] || u.role) + ')</span></div>' + stHtml + '</div></div>' +
+    r.innerHTML = '<div class="flex items-center gap-3 min-w-0"><div class="avatar" style="background:' + getAvatarColor(u.username, u.role) + '">' + u.username.slice(0, 2) + '</div><div><div class="font-medium text-sm text-white">' + u.username + ' <span class="text-xs text-slate-400 font-normal">(' + (roleLabels[u.role] || u.role) + ')</span></div>' + stHtml + '</div></div>' +
       '<div class="flex items-center gap-2 shrink-0">' + (canManage ? '<button onclick="changeUserPass(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-slate-800 text-slate-200 rounded cursor-pointer">Сменить пароль</button>' : '') +
       (currentUser.role === 'admin' && u.username !== currentUser.username ? '<button onclick="deleteUser(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-red-500/10 text-red-400 rounded cursor-pointer">Удалить</button>' : '') + '</div>';
     list.appendChild(r);
