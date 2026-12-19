@@ -195,3 +195,13 @@ def test_admin_backup_security():
     body = res.json()
     assert "users" in body and "rooms" in body and "messages" in body
     assert all("hashed_password" not in u and "password" not in u for u in body["users"])
+
+
+def test_admin_can_change_moderator_password():
+    admin_tok = get_tok("admin", "admin")
+    ah = {"Authorization": f"Bearer {admin_tok}"}
+    mod = client.post("/api/users", json={"username": "mod_pw", "password": "oldpass", "role": "moderator"}, headers=ah).json()
+    res = client.put(f"/api/users/{mod['id']}/password", json={"password": "newpass123"}, headers=ah)
+    assert res.status_code == 200
+    assert client.post("/api/login", json={"username": "mod_pw", "password": "oldpass"}).status_code == 401
+    assert client.post("/api/login", json={"username": "mod_pw", "password": "newpass123"}).status_code == 200
