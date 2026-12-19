@@ -333,7 +333,7 @@ if (token) initApp();
 
 async function downloadBackup() {
   const btn = document.getElementById('backup-btn');
-  if (btn) { btn.disabled = true; btn.textContent = ' Выгрузка...'; }
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Выгрузка...'; }
   try {
     const data = await api('/api/admin/backup');
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -344,14 +344,17 @@ async function downloadBackup() {
     a.click();
     a.remove();
     URL.revokeObjectURL(a.href);
-    const t = document.createElement('div'); t.className = 'fixed bottom-5 right-5 z-50 bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium'; t.textContent = ' Резервная копия БД скачана в папку Загрузки (' + (data.messages || []).length + ' сообщ.)'; document.body.appendChild(t); setTimeout(() => t.remove(), 4000);
+    const t = document.createElement('div');
+    t.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9999;background:#059669;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,0.4);font-size:14px;font-weight:600;';
+    t.textContent = '✅ Резервная копия БД скачана в папку Загрузки (' + (data.messages || []).length + ' сообщ.)';
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 4500);
     if (btn) {
-      btn.textContent = ' Скачано (' + (data.messages || []).length + ' сообщ.)';
-      btn.classList.add('text-emerald-400', 'border-emerald-500/50');
-      setTimeout(() => { btn.textContent = ' Резервная копия БД'; btn.classList.remove('text-emerald-400', 'border-emerald-500/50'); btn.disabled = false; }, 3500);
+      btn.textContent = '✅ Скачано (' + (data.messages || []).length + ' сообщ.)';
+      setTimeout(() => { btn.textContent = '💾 Резервная копия БД'; btn.disabled = false; }, 3500);
     }
   } catch (e) {
-    if (btn) { btn.textContent = ' Резервная копия БД'; btn.disabled = false; }
+    if (btn) { btn.textContent = '💾 Резервная копия БД'; btn.disabled = false; }
     alert('Ошибка выгрузки: ' + e.message);
   }
 }
