@@ -148,3 +148,39 @@ def test_brute_force_and_password_validation():
         assert r.status_code == 401
     blocked = client.post("/api/login", json={"username": "brute_target", "password": "wrong"})
     assert blocked.status_code == 429
+
+
+def test_magic_bytes_and_delete_on_hide():
+    tok = get_tok("admin", "admin")
+    headers = {"Authorization": f"Bearer {tok}"}
+    fake = client.post("/api/upload", files={"file": ("fake.png", b"not_a_real_image", "image/png")}, headers=headers)
+    assert fake.status_code == 400
+    valid_png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    ok = client.post("/api/upload", files={"file": ("real.png", valid_png, "image/png")}, headers=headers)
+    assert ok.status_code == 200
+    img_url = ok.json()["url"]
+    disk_path = "backend/uploads/" + img_url.split("/")[-1]
+    assert os.path.exists(disk_path)
+    rid = client.post("/api/rooms", json={"name": "ImgCleanRoom"}, headers=headers).json()["id"]
+    with client.websocket_connect(f"/ws/{rid}/admin?token={tok}") as ws:
+        ws.receive_json()
+        ws.send_json({"type": "message", "text": "pic", "image_url": img_url})
+        msg = ws.receive_json()
+        ws.send_json({"type": "hide", "msg_id": msg["id"]})
+        hidden = ws.receive_json()
+        assert hidden["is_moderated"] is True
+    assert not os.path.exists(disk_path)
+
+
+def test_ws_rate_limit():
+    admin_tok = get_tok("admin", "admin")
+    u_tok = get_tok("spammer_u", "pass1234", admin_headers={"Authorization": f"Bearer {admin_tok}"})
+    rid = client.post("/api/rooms", json={"name": "SpamRoom"}, headers={"Authorization": f"Bearer {admin_tok}"}).json()["id"]
+    with client.websocket_connect(f"/ws/{rid}/spammer_u?token={u_tok}") as ws:
+        ws.receive_json()
+        for i in range(3):
+            ws.send_json({"type": "message", "text": f"msg {i}"})
+            assert ws.receive_json()["type"] == "message"
+        ws.send_json({"type": "message", "text": "msg 4"})
+        err = ws.receive_json()
+        assert err["type"] == "error"

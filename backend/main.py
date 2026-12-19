@@ -184,6 +184,9 @@ async def upload_image(file: UploadFile = File(...), _: models.User = Depends(au
     data = await file.read()
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=400, detail="Размер изображения не должен превышать 5 МБ")
+    is_valid_img = data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"\xff\xd8\xff") or data.startswith((b"GIF87a", b"GIF89a")) or (len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP")
+    if not is_valid_img:
+        raise HTTPException(status_code=400, detail="Файл повреждён или не является настоящим изображением")
     filename = f"{uuid.uuid4().hex}{ext}"
     filepath = os.path.join("backend/uploads", filename)
     with open(filepath, "wb") as f:
@@ -193,6 +196,7 @@ async def upload_image(file: UploadFile = File(...), _: models.User = Depends(au
 class RoomConnectionManager:
     def __init__(self):
         self.rooms: dict[int, list[tuple[WebSocket, str]]] = {}
+        self.msg_times: dict[str, list[float]] = {}
 
     async def connect(self, room_id: int, websocket: WebSocket, username: str):
         await websocket.accept()
@@ -258,6 +262,7 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str, 
         await websocket.close(code=1008)
         return
     await manager.connect(room_id, websocket, au.username)
+    ws_msg_times = manager.msg_times.setdefault(au.username, [])
     try:
         while True:
             payload = json.loads(await websocket.receive_text())
@@ -287,6 +292,9 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str, 
                     if caller and caller.role in ("admin", "moderator"):
                         msg = db.query(models.Message).filter(models.Message.id == payload.get("msg_id")).first()
                         if msg:
+                            if msg.image_url and msg.image_url.startswith("/uploads/"):
+                                old_path = os.path.join("backend/uploads", os.path.basename(msg.image_url))
+                                if os.path.exists(old_path): os.remove(old_path)
                             msg.content, msg.image_url, msg.old_content = "🚫 <i>Сообщение скрыто администрацией за нарушение правил</i>", None, None
                             msg.is_edited, msg.is_dimmed, msg.is_moderated, msg.is_pinned = False, True, True, False
                             db.commit()
@@ -336,6 +344,12 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str, 
                 continue
             cm, iu = sanitize_html(payload.get("text", "")), payload.get("image_url")
             if not cm.strip() and not iu: continue
+            now_ts = time.monotonic()
+            ws_msg_times[:] = [t for t in ws_msg_times if now_ts - t < 5.0]
+            if len(ws_msg_times) >= 3:
+                await websocket.send_text(json.dumps({"type": "error", "detail": "Слишком частая отправка сообщений. Подождите пару секунд."}))
+                continue
+            ws_msg_times.append(now_ts)
             db = SessionLocal()
             try:
                 msg = models.Message(room_id=room_id, username=au.username, content=cm, image_url=iu, reply_to_user=payload.get("reply_to_user"), reply_to_text=payload.get("reply_to_text"))
