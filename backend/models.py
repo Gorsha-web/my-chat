@@ -9,6 +9,7 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     role = Column(String, default="user")
+    last_seen = Column(DateTime, nullable=True)
 
 class Room(Base):
     __tablename__ = "rooms"

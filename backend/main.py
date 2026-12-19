@@ -1,4 +1,5 @@
-﻿import os, uuid, json, html
+from datetime import datetime, timezone
+import os, uuid, json, html
 from html.parser import HTMLParser
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,6 +19,7 @@ async def lifespan(app: FastAPI):
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_moderated BOOLEAN DEFAULT FALSE"))
         conn.execute(text("ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN DEFAULT FALSE"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TIMESTAMP NULL"))
     db = SessionLocal()
     try:
         if not db.query(models.User).filter(models.User.username == "admin").first():
@@ -65,8 +67,16 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.username == data.username).first()
     if not user or not auth.verify_password(data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+    user.last_seen = datetime.now(timezone.utc)
+    db.commit()
     token = auth.create_access_token({"sub": user.username, "role": user.role})
     return {"access_token": token, "username": user.username, "role": user.role}
+
+@app.get("/api/directory")
+def get_directory(db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_user)):
+    online_users = {u for conns in manager.rooms.values() for _, u in conns}
+    users = db.query(models.User).order_by(models.User.id.asc()).all()
+    return [{"id": u.id, "username": u.username, "role": u.role, "is_online": u.username in online_users, "last_seen": u.last_seen.strftime("%d.%m.%Y %H:%M") if u.last_seen else None} for u in users]
 
 @app.get("/api/users")
 def list_users(db: Session = Depends(get_db), _: models.User = Depends(auth.get_current_staff)):
@@ -309,3 +319,8 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str, 
             await manager.broadcast(room_id, out)
     except WebSocketDisconnect:
         await manager.disconnect(room_id, websocket)
+        db = SessionLocal()
+        try:
+            u = db.query(models.User).filter(models.User.username == au.username).first()
+            if u: u.last_seen = datetime.now(timezone.utc); db.commit()
+        finally: db.close()

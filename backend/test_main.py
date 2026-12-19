@@ -125,3 +125,16 @@ def test_pin_and_moderator_restrictions():
     mod_id = [u["id"] for u in client.get("/api/users", headers=ah).json() if u["username"] == "mod_sec"][0]
     client.delete(f"/api/users/{mod_id}", headers=ah)
     client.delete(f"/api/rooms/{rid}", headers=ah)
+
+
+def test_directory_and_online_status():
+    ah = {"Authorization": f"Bearer {get_tok('admin', 'admin')}"}
+    utok = get_tok("dir_user", "123", "user", ah)
+    uh = {"Authorization": f"Bearer {utok}"}
+    res = client.get("/api/directory", headers=uh)
+    assert res.status_code == 200
+    items = res.json()
+    me = [x for x in items if x["username"] == "dir_user"][0]
+    assert me["role"] == "user" and me["last_seen"] is not None
+    uid = me["id"]
+    client.delete(f"/api/users/{uid}", headers=ah)
