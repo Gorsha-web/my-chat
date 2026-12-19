@@ -56,7 +56,7 @@ async function initApp() {
   currentUser = { username: p.sub, role: p.role || 'user' };
   document.getElementById('login-screen').classList.add('hidden'); document.getElementById('app-screen').classList.remove('hidden');
   document.getElementById('current-username').textContent = currentUser.username; document.getElementById('user-badge').textContent = currentUser.role;
-  document.getElementById('nav-admin-btn').classList.toggle('hidden', currentUser.role !== 'admin' && currentUser.role !== 'moderator');
+  
   await loadRooms();
 }
 function switchTab(t) {
