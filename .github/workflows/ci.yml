@@ -24,10 +24,10 @@ jobs:
           npm --prefix frontend install
       - name: Run backend and frontend tests
         run: |
-          DATABASE_URL=sqlite:///./ci_test.db pytest -v backend
+          DATABASE_URL=sqlite:///./ci_test.db python -m pytest -v backend
           npx --prefix frontend vitest run
       - name: Run Playwright E2E
         run: |
           docker compose up -d --build
           for i in $(seq 1 30); do curl -sf http://localhost:3000 >/dev/null && break || sleep 1; done
-          pytest -v e2e
+          python -m pytest -v e2e
