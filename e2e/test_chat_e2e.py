@@ -65,7 +65,7 @@ def test_deleted_user_cannot_send_ws_ghost_message():
         expect(row).to_have_count(0)
         admin_page.click("#nav-chat-btn")
         ghost_page.locator("#editor").fill("GHOST_INTRUSION_TEST")
-        ghost_page.keyboard.press("Enter")
+        ghost_page.click("#chat-view button[onclick='sendMessage()']")
         expect(ghost_page.locator("#ws-status")).to_have_text("Отключен")
         expect(admin_page.locator("#chat-view")).not_to_contain_text("GHOST_INTRUSION_TEST")
         browser.close()
