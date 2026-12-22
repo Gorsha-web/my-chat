@@ -61,6 +61,7 @@ def test_deleted_user_cannot_send_ws_ghost_message():
         ghost_page.fill("#login-password", "1234")
         ghost_page.click("#login-form button[type=submit]")
         expect(ghost_page.locator("#current-username")).to_have_text("ghost_user")
+        expect(ghost_page.locator("#ws-status")).to_have_text("В сети")
         row.locator("button", has_text="Удалить").click()
         expect(row).to_have_count(0)
         admin_page.click("#nav-chat-btn")
