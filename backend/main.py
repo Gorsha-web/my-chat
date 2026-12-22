@@ -301,6 +301,15 @@ async def websocket_endpoint(websocket: WebSocket, room_id: int, username: str, 
     try:
         while True:
             payload = json.loads(await websocket.receive_text())
+            db_u = SessionLocal()
+            try:
+                cur_u = db_u.query(models.User).filter(models.User.id == au.id).first()
+            finally:
+                db_u.close()
+            if not cur_u:
+                await websocket.close(code=1008)
+                break
+            au.username = cur_u.username
             ev = payload.get("type", "message")
             if ev == "typing":
                 await manager.broadcast(room_id, json.dumps({"type": "typing", "user": au.username}))
