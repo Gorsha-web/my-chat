@@ -205,3 +205,16 @@ def test_admin_can_change_moderator_password():
     assert res.status_code == 200
     assert client.post("/api/login", json={"username": "mod_pw", "password": "oldpass"}).status_code == 401
     assert client.post("/api/login", json={"username": "mod_pw", "password": "newpass123"}).status_code == 200
+
+
+def test_user_full_crud():
+    ah = {"Authorization": f"Bearer {get_tok('admin', 'admin')}"}
+    u = client.post("/api/users", json={"username": "crud_u1", "password": "1234", "role": "user"}, headers=ah).json()
+    uid = u["id"]
+    upd = client.put(f"/api/users/{uid}", json={"username": "crud_u2", "role": "moderator", "password": "5678"}, headers=ah)
+    assert upd.status_code == 200 and upd.json()["username"] == "crud_u2" and upd.json()["role"] == "moderator"
+    mh = {"Authorization": f"Bearer {get_tok('crud_u2', '5678')}"}
+    assert client.put(f"/api/users/{uid}", json={"username": "crud_u2", "role": "admin"}, headers=mh).status_code == 403
+    adm_id = [x["id"] for x in client.get("/api/users", headers=ah).json() if x["username"] == "admin"][0]
+    assert client.put(f"/api/users/{adm_id}", json={"username": "hacked", "role": "admin"}, headers=ah).status_code == 400
+    assert client.delete(f"/api/users/{uid}", headers=ah).status_code == 200

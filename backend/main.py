@@ -125,6 +125,28 @@ def create_user(data: UserCreate, db: Session = Depends(get_db), staff: models.U
     db.commit()
     return {"id": user.id, "username": user.username, "role": user.role}
 
+class UserUpdate(BaseModel):
+    username: str
+    role: str
+    password: str = ""
+
+@app.put("/api/users/{user_id}")
+def update_user(user_id: int, data: UserUpdate, db: Session = Depends(get_db), staff: models.User = Depends(auth.get_current_staff)):
+    u = db.query(models.User).filter(models.User.id == user_id).first()
+    if not u: raise HTTPException(404, "Пользователь не найден")
+    if staff.role != "admin" and (u.role != "user" or data.role != "user"): raise HTTPException(403, "Недостаточно прав")
+    if u.username == "admin" and (data.username.strip() != "admin" or data.role != "admin"): raise HTTPException(400, "Нельзя изменить логин или роль admin")
+    uname = data.username.strip()
+    if len(uname) < 2: raise HTTPException(400, "Логин минимум 2 символа")
+    if db.query(models.User).filter(models.User.username == uname, models.User.id != user_id).first(): raise HTTPException(400, "Логин занят")
+    if data.role not in ("user", "moderator", "admin"): raise HTTPException(400, "Неверная роль")
+    u.username, u.role = uname, data.role
+    if data.password.strip():
+        if len(data.password.strip()) < 4: raise HTTPException(400, "Пароль минимум 4 символа")
+        u.hashed_password = auth.get_password_hash(data.password.strip())
+    db.commit()
+    return {"id": u.id, "username": u.username, "role": u.role}
+
 @app.put("/api/users/{user_id}/password")
 def change_password(user_id: int, data: PasswordChange, db: Session = Depends(get_db), staff: models.User = Depends(auth.get_current_staff)):
     user = db.query(models.User).filter(models.User.id == user_id).first()

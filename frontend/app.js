@@ -57,18 +57,18 @@ async function api(url, opts = {}) {
 }
 document.getElementById('login-form').onsubmit = async (e) => {
   e.preventDefault();
-  const err = document.getElementById('login-error'); err.classList.add('hidden');
+  const err = document.getElementById('login-error'); err.classList.add('hidden');document.getElementById('edit-user-modal').style.display='none';
   try {
     const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ username: document.getElementById('login-username').value.trim(), password: document.getElementById('login-password').value }) });
     token = d.access_token; localStorage.setItem('chat_token', token); initApp();
-  } catch (x) { err.textContent = x.message; err.classList.remove('hidden'); }
+  } catch (x) { err.textContent = x.message; err.classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex'; }
 };
-function logout() { localStorage.removeItem('chat_token'); token = ''; currentUser = null; currentRoomId = null; if (ws) { ws.close(); ws = null; } document.getElementById('messages-box').innerHTML = ''; document.getElementById('app-screen').classList.add('hidden'); document.getElementById('login-screen').classList.remove('hidden'); }
+function logout() { localStorage.removeItem('chat_token'); token = ''; currentUser = null; currentRoomId = null; if (ws) { ws.close(); ws = null; } document.getElementById('messages-box').innerHTML = ''; document.getElementById('app-screen').classList.add('hidden');document.getElementById('edit-user-modal').style.display='none'; document.getElementById('login-screen').classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex'; }
 async function initApp() {
   setTimeout(() => { const bb = document.getElementById('backup-btn'); if (bb && currentUser) bb.style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none'; }, 100);
   const p = parseJwt(token); if (!p) return logout();
   currentUser = { username: p.sub, role: p.role || 'user' };
-  document.getElementById('login-screen').classList.add('hidden'); document.getElementById('app-screen').classList.remove('hidden');
+  document.getElementById('login-screen').classList.add('hidden');document.getElementById('edit-user-modal').style.display='none'; document.getElementById('app-screen').classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex';
   document.getElementById('current-username').textContent = currentUser.username; document.getElementById('user-badge').textContent = currentUser.role;
   
   await loadRooms();
@@ -126,7 +126,7 @@ function connectWs(id) {
       const el = document.getElementById('msg-text-' + data.msg_id);
       const badge = document.getElementById('msg-edited-' + data.msg_id);
       if (el) el.innerHTML = formatMentions(data.text);
-      if (badge) { badge.classList.remove('hidden'); if (data.old_text) badge.title = 'Было: ' + data.old_text; }
+      if (badge) { badge.classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex'; if (data.old_text) badge.title = 'Было: ' + data.old_text; }
       return;
     }
     if (data.type === 'error') { alert(data.detail || 'Действие запрещено'); return; }
@@ -134,8 +134,8 @@ function connectWs(id) {
       const row = document.getElementById('msg-row-' + data.msg_id), el = document.getElementById('msg-text-' + data.msg_id), dimBadge = document.getElementById('msg-dimmed-' + data.msg_id), editBadge = document.getElementById('msg-edited-' + data.msg_id);
       if (row) { row.classList.add('msg-dimmed'); row.querySelectorAll('img').forEach(im => im.remove()); row.querySelectorAll('.author-msg-btn').forEach(b => b.remove()); }
       if (el) el.innerHTML = data.text;
-      if (editBadge) editBadge.classList.add('hidden');
-      if (dimBadge) { dimBadge.textContent = '(скрыто модератором)'; dimBadge.classList.remove('hidden'); }
+      if (editBadge) editBadge.classList.add('hidden');document.getElementById('edit-user-modal').style.display='none';
+      if (dimBadge) { dimBadge.textContent = '(скрыто модератором)'; dimBadge.classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex'; }
       const cached = roomMessagesCache.find(x => x.id === data.msg_id);
       if (cached) { cached.text = data.text; cached.image_url = null; cached.old_text = null; cached.is_edited = false; cached.is_dimmed = true; cached.is_moderated = true; }
       if (pinnedMsgId === data.msg_id) renderPinnedBar(null);
@@ -185,12 +185,12 @@ let pinnedMsgId = null;
 function renderPinnedBar(p) {
   const bar = document.getElementById('pinned-bar'), u = document.getElementById('pinned-user'), t = document.getElementById('pinned-text'), ub = document.getElementById('unpin-btn');
   if (!bar) return;
-  if (!p) { pinnedMsgId = null; bar.classList.add('hidden'); return; }
+  if (!p) { pinnedMsgId = null; bar.classList.add('hidden');document.getElementById('edit-user-modal').style.display='none'; return; }
   pinnedMsgId = p.id;
   const tmp = document.createElement('div'); tmp.innerHTML = p.text || '';
   u.textContent = p.user;
   t.textContent = tmp.innerText.trim() || '[Изображение]';
-  bar.classList.remove('hidden');
+  bar.classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex';
   if (ub) ub.classList.toggle('hidden', currentUser.role !== 'admin' && currentUser.role !== 'moderator');
 }
 function pinMsg(id) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'pin', msg_id: id })); }
@@ -211,13 +211,13 @@ function setReply(id, user) {
   pendingReply = { user: user, text: txt };
   document.getElementById('reply-preview-user').textContent = user;
   document.getElementById('reply-preview-text').textContent = txt;
-  document.getElementById('reply-preview-box').classList.remove('hidden');
+  document.getElementById('reply-preview-box').classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex';
   document.getElementById('editor').focus();
 }
 function clearReply() {
   pendingReply = null;
   const b = document.getElementById('reply-preview-box');
-  if (b) b.classList.add('hidden');
+  if (b) b.classList.add('hidden');document.getElementById('edit-user-modal').style.display='none';
 }
 function exportHistory() {
   if (!roomMessagesCache.length) { alert('В этой комнате пока нет сообщений для сохранения'); return; }
@@ -242,10 +242,10 @@ function appendMessage(m) {
   const av = '<div class="avatar" style="background:' + getAvatarColor(m.user) + '">' + m.user.slice(0, 2) + '</div>';
   const img = m.image_url ? '<img src="' + m.image_url + '" onclick="openLightbox(this.src)" />' : '';
   const actions = m.id ? '<span class="msg-actions inline-flex items-center gap-1 ml-1">' +
-    '<button type="button" onclick="setReply(' + m.id + ', \'' + m.user.replace(/'/g, "\\'") + '\')" title="Ответить на сообщение" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">↩️</button>' +
-    ((me && !m.is_moderated) ? '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="author-msg-btn text-xs text-slate-400 hover:text-white cursor-pointer px-1">✏️</button>' +
-    '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="author-msg-btn text-xs text-slate-400 hover:text-white cursor-pointer px-1">👁️</button>' : '') +
-    ((currentUser.role === 'admin' || currentUser.role === 'moderator') ? (!m.is_moderated ? '<button type="button" onclick="pinMsg(' + m.id + ')" title="Закрепить вверху канала" class="author-msg-btn text-xs text-slate-400 hover:text-amber-300 cursor-pointer px-1">📌</button>' : '') + '<button type="button" onclick="hideMsg(' + m.id + ')" title="Скрыть содержание (Модерация)" class="text-xs text-amber-400 hover:text-amber-300 cursor-pointer px-1">🚫</button>' : '') + '</span>' : '';
+    '<button type="button" onclick="setReply(' + m.id + ', \'' + m.user.replace(/'/g, "\\'") + '\')" title="Ответить на сообщение" class="text-xs text-slate-400 hover:text-white cursor-pointer px-1">'+renderLucideIcon('reply',13)+'</button>' +
+    ((me && !m.is_moderated) ? '<button type="button" onclick="editMsg(' + m.id + ')" title="Изменить текст" class="author-msg-btn text-xs text-slate-400 hover:text-white cursor-pointer px-1">'+renderLucideIcon('pencil',13)+'</button>' +
+    '<button type="button" onclick="dimMsg(' + m.id + ')" title="Затемнить / вернуть (сохраняет контекст диалога)" class="author-msg-btn text-xs text-slate-400 hover:text-white cursor-pointer px-1">'+renderLucideIcon('eye',13)+'</button>' : '') +
+    ((currentUser.role === 'admin' || currentUser.role === 'moderator') ? (!m.is_moderated ? '<button type="button" onclick="pinMsg(' + m.id + ')" title="Закрепить вверху канала" class="author-msg-btn text-xs text-slate-400 hover:text-amber-300 cursor-pointer px-1">'+renderLucideIcon('pin',13)+'</button>' : '') + '<button type="button" onclick="hideMsg(' + m.id + ')" title="Скрыть содержание (Модерация)" class="text-xs text-amber-400 hover:text-amber-300 cursor-pointer px-1">'+renderLucideIcon('ban',13)+'</button>' : '') + '</span>' : '';
   const badges = '<span id="msg-edited-' + m.id + '" class="' + (m.is_edited ? '' : 'hidden ') + 'text-xs text-slate-400 cursor-help">(изменено)</span>' +
     '<span id="msg-dimmed-' + m.id + '" class="' + (m.is_dimmed ? '' : 'hidden ') + 'text-xs text-slate-400">' + (m.is_moderated ? '(скрыто модератором)' : '(отозвано)') + '</span>';
   const reacts = m.id ? '<div id="reacts-' + m.id + '" class="flex items-center gap-1 mt-1">' +
@@ -276,7 +276,7 @@ async function uploadSelectedFile(file) {
     const res = await api('/api/upload', { method: 'POST', body: fd });
     pendingImageUrl = res.url || res.image_url || ('/uploads/' + res.filename);
     document.getElementById('pending-image-preview').src = pendingImageUrl;
-    document.getElementById('pending-image-box').classList.remove('hidden');
+    document.getElementById('pending-image-box').classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex';
   } catch (err) { alert('Ошибка загрузки: ' + err.message); }
 }
 document.getElementById('editor').onpaste = async (e) => {
@@ -284,7 +284,7 @@ document.getElementById('editor').onpaste = async (e) => {
     if (it.type.indexOf('image') === 0) { e.preventDefault(); await uploadSelectedFile(it.getAsFile()); }
   }
 };
-function clearPendingImage() { pendingImageUrl = null; document.getElementById('pending-image-box').classList.add('hidden'); document.getElementById('file-picker').value = ''; }
+function clearPendingImage() { pendingImageUrl = null; document.getElementById('pending-image-box').classList.add('hidden');document.getElementById('edit-user-modal').style.display='none'; document.getElementById('file-picker').value = ''; }
 document.getElementById('editor').oninput = () => {
   saveDraft(currentRoomId, document.getElementById('editor').innerHTML);
   const now = Date.now();
@@ -299,8 +299,8 @@ function sendMessage() {
 }
 async function loadUsers() {
   const isStaff = currentUser.role === 'admin' || currentUser.role === 'moderator';
-  const bb = document.getElementById('backup-btn'); if (bb) { bb.classList.remove('hidden'); bb.style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none'; }
-  const roleSel = document.getElementById('new-user-role');
+  const bb = document.getElementById('backup-btn'); if (bb) { bb.classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex'; bb.style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none'; }
+  const cf=document.getElementById('create-user-form');if(cf)cf.classList.toggle('hidden',!isStaff);const roleSel = document.getElementById('new-user-role');
   if (roleSel && currentUser.role !== 'admin') roleSel.innerHTML = '<option value="user">user (Пользователь)</option>';
   const users = await api('/api/directory'), list = document.getElementById('users-list'); list.innerHTML = '';
   const roleLabels = { admin: 'админ', moderator: 'модератор', user: 'сотрудник' };
@@ -311,7 +311,7 @@ async function loadUsers() {
       : '<span class="text-xs text-slate-400">' + (u.last_seen ? 'Был(а): ' + u.last_seen : 'Ещё не заходил(а)') + '</span>';
     const r = document.createElement('div'); r.className = 'bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 flex items-center justify-between gap-3';
     r.innerHTML = '<div class="flex items-center gap-3 min-w-0"><div class="avatar" style="background:' + getAvatarColor(u.username, u.role) + '">' + u.username.slice(0, 2) + '</div><div><div class="font-medium text-sm text-white">' + u.username + ' <span class="text-xs text-slate-400 font-normal">(' + (roleLabels[u.role] || u.role) + ')</span></div>' + stHtml + '</div></div>' +
-      '<div class="flex items-center gap-2 shrink-0">' + (canManage ? '<button onclick="changeUserPass(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-slate-800 text-slate-200 rounded cursor-pointer">Сменить пароль</button>' : '') +
+      '<div class="flex items-center gap-2 shrink-0">' + (canManage ? '<button onclick="openEditUser(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-slate-800 text-slate-200 rounded cursor-pointer">Редактировать</button>' : '') +
       (currentUser.role === 'admin' && u.username !== currentUser.username ? '<button onclick="deleteUser(' + u.id + ', \'' + u.username + '\')" class="px-2.5 py-1 text-xs bg-red-500/10 text-red-400 rounded cursor-pointer">Удалить</button>' : '') + '</div>';
     list.appendChild(r);
   });
@@ -358,3 +358,7 @@ async function downloadBackup() {
     alert('Ошибка выгрузки: ' + e.message);
   }
 }
+
+function openEditUser(id,name){document.getElementById('edit-user-id').value=id;document.getElementById('edit-user-name').value=name;const sel=document.getElementById('edit-user-role');sel.innerHTML=currentUser.role==='admin'?'<option value=user>user (Пользователь)</option><option value=moderator>moderator (Модератор)</option><option value=admin>admin (Админ)</option>':'<option value=user>user (Пользователь)</option>';document.getElementById('edit-user-pass').value='';document.getElementById('edit-user-modal').classList.remove('hidden');document.getElementById('edit-user-modal').style.display='flex';}
+function closeEditUser(){document.getElementById('edit-user-modal').classList.add('hidden');document.getElementById('edit-user-modal').style.display='none';}
+document.getElementById('edit-user-form').onsubmit=async(e)=>{e.preventDefault();const id=document.getElementById('edit-user-id').value;try{await api('/api/users/'+id,{method:'PUT',body:JSON.stringify({username:document.getElementById('edit-user-name').value.trim(),role:document.getElementById('edit-user-role').value,password:document.getElementById('edit-user-pass').value})});closeEditUser();await loadUsers();}catch(err){alert(err.message);}};
