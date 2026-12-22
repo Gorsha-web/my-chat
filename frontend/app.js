@@ -323,7 +323,7 @@ document.getElementById('create-user-form').onsubmit = async (e) => {
     document.getElementById('new-user-name').value = ''; document.getElementById('new-user-pass').value = ''; await loadUsers();
   } catch (err) { alert(err.message); }
 };
-async function changeUserPass(id, name) { const p = prompt('Новый пароль для ' + name + ' (минимум 4 символа):'); if (p !== null) { try { await api('/api/users/' + id + '/password', { method: 'PUT', body: JSON.stringify({ password: p.trim() }) }); alert('Пароль обновлен'); } catch (e) { alert('Ошибка: ' + e.message); } } }
+
 async function deleteUser(id, name) { if (confirm('Удалить ' + name + '?')) { await api('/api/users/' + id, { method: 'DELETE' }); await loadUsers(); } }
 if (token) initApp();
 

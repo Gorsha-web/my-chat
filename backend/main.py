@@ -140,6 +140,11 @@ def update_user(user_id: int, data: UserUpdate, db: Session = Depends(get_db), s
     if len(uname) < 2: raise HTTPException(400, "Логин минимум 2 символа")
     if db.query(models.User).filter(models.User.username == uname, models.User.id != user_id).first(): raise HTTPException(400, "Логин занят")
     if data.role not in ("user", "moderator", "admin"): raise HTTPException(400, "Неверная роль")
+    old_name = u.username
+    if old_name != uname:
+        db.query(models.Message).filter(models.Message.username == old_name).update({models.Message.username: uname})
+        db.query(models.Message).filter(models.Message.reply_to_user == old_name).update({models.Message.reply_to_user: uname})
+        db.query(models.Reaction).filter(models.Reaction.username == old_name).update({models.Reaction.username: uname})
     u.username, u.role = uname, data.role
     if data.password.strip():
         if len(data.password.strip()) < 4: raise HTTPException(400, "Пароль минимум 4 символа")

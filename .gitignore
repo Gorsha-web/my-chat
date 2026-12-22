@@ -6,3 +6,5 @@ node_modules/
 *.db
 backend/uploads/*.png
 backend/uploads/*.jpg
+
+.env

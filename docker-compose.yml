@@ -2,9 +2,9 @@
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: chat_user
-      POSTGRES_PASSWORD: chat_password
-      POSTGRES_DB: chat_db
+      POSTGRES_USER: 
+      POSTGRES_PASSWORD: 
+      POSTGRES_DB: 
     ports:
       - "5432:5432"
     volumes:
@@ -24,7 +24,8 @@
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://chat_user:chat_password@db:5432/chat_db
+      DATABASE_URL: postgresql://:@db:5432/
+      SECRET_KEY: 
     ports:
       - "8000:8000"
 
