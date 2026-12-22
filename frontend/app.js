@@ -109,7 +109,7 @@ function connectWs(id) {
   const st = document.getElementById('ws-status'), ob = document.getElementById('online-badge');
   ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws/' + id + '/' + encodeURIComponent(currentUser.username) + '?token=' + encodeURIComponent(token));
   ws.onopen = () => { st.textContent = 'В сети'; st.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400'; };
-  ws.onclose = () => { st.textContent = 'Переподключение...'; st.className = 'text-xs px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400'; if (currentRoomId === id && token) setTimeout(() => { if (currentRoomId === id && token) connectWs(id); }, 3000); };
+  ws.onclose = (e) => { if (e && e.code === 1008) { document.getElementById("ws-status").textContent = "Отключен"; return; } st.textContent = 'Переподключение...'; st.className = 'text-xs px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400'; if (currentRoomId === id && token) setTimeout(() => { if (currentRoomId === id && token) connectWs(id); }, 3000); };
   ws.onmessage = (e) => {
     const data = JSON.parse(e.data);
     if (data.type === 'online') { ob.textContent = data.users.length + ' онлайн'; ob.title = 'В канале: ' + data.users.join(', '); return; }
