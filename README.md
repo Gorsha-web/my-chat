@@ -14,4 +14,5 @@ Add repository secrets in Settings -> Secrets and variables -> Actions:
 - VPS_HOST
 - VPS_USER
 - VPS_SSH_KEY
+- VPS_PORT
 - DEPLOY_ENABLED = true
