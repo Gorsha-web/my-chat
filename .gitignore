@@ -8,3 +8,7 @@ backend/uploads/*.png
 backend/uploads/*.jpg
 
 .env
+
+.pytest_cache/
+uploads/*
+!uploads/.gitkeep

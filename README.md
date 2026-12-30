@@ -33,3 +33,9 @@
 2. Локальный запуск тестов:
    - Бэкенд: `py -m pytest -v backend`
    - Фронтенд: `npx --prefix frontend vitest run`
+
+
+## Деплой на VPS и CI/CD
+1. Подготовка сервера: клонировать репозиторий в `/opt/my-chat`, скопировать `.env.example` в `.env` и заполнить секреты (`POSTGRES_PASSWORD`, `SECRET_KEY`).
+2. Секреты GitHub Actions: добавить в настройки репозитория `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_PORT`.
+3. Автодеплой: при `push` в `main` после успешного прохождения тестов сервер автоматически обновляет контейнеры через `docker compose up -d --build`.
