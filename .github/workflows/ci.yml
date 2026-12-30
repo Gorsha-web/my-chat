@@ -24,7 +24,7 @@ jobs:
           npm --prefix frontend install
       - name: Run backend and frontend tests
         run: |
-          DATABASE_URL= sqlite:///./ci_test.db python -m pytest -v backend
+          DATABASE_URL=sqlite:///./ci_test.db python -m pytest -v backend
           npx --prefix frontend vitest run
       - name: Run Playwright E2E
         run: |
