@@ -12,3 +12,4 @@ backend/uploads/*.jpg
 .pytest_cache/
 uploads/*
 !uploads/.gitkeep
+.opencode/

@@ -1,0 +1,15 @@
+# Project-level extension hooks for speckit.
+# Optional hooks are surfaced in-session after the corresponding command
+# ("To execute: /...") but are never run automatically.
+# Mandatory hooks (optional: false) execute automatically — use with care.
+hooks:
+  after_implement:
+    - extension: sync-spec-reminder
+      command: /speckit.sync-spec
+      description: Синхронизировать spec.md с фактическими изменениями кода (diff на ревью перед записью)
+      prompt: |
+        Имплементация могла изменить поведение кода относительно spec.md.
+        Запусти /speckit.sync-spec, чтобы обновить спеку по фактическому diff
+        и провести правки через ревью перед записью.
+      optional: true
+      enabled: true
